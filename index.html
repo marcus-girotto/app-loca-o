@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>App Locação Compartilhado</title>
+    <title>App Locação com Parcelas</title>
     <!-- FullCalendar CDN -->
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
@@ -12,7 +12,7 @@
     <!-- Supabase Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        /* (Mantenha seus estilos aqui - copie os que você já tinha) */
+        /* Estilos (mantidos os mesmos, com alguns acréscimos) */
         * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; }
         body { background:#f0f4f8; padding:20px; }
         .container { max-width:1200px; margin:0 auto; background:#fff; padding:30px; border-radius:16px; box-shadow:0 10px 25px rgba(0,0,0,0.05); }
@@ -37,9 +37,11 @@
         .btn-danger:hover { background:#f56565; }
         .btn-success { background:#48bb78; }
         .btn-success:hover { background:#38a169; }
+        .btn-sm { padding:6px 14px; font-size:12px; }
         .list-item { background:white; padding:14px 18px; border-radius:10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; border:1px solid #e2e8f0; }
         .list-item .info { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:baseline; }
         .list-item .badge { background:#bee3f8; color:#2b6cb0; padding:2px 12px; border-radius:20px; font-size:12px; font-weight:600; }
+        .list-item .badge-green { background:#c6f6d5; color:#22543d; }
         .contrato-box { background:#fff; border:2px dashed #2b6cb0; padding:30px; border-radius:12px; margin-top:20px; white-space:pre-wrap; font-family:'Times New Roman',serif; font-size:15px; line-height:1.8; color:#1a202c; }
         .vazio { color:#a0aec0; font-style:italic; padding:10px 0; }
         .footer-msg { margin-top:30px; padding:15px; background:#ebf8ff; border-radius:10px; color:#2b6cb0; font-size:14px; border-left:4px solid #4299e1; }
@@ -52,11 +54,17 @@
         .status-msg { padding:10px 15px; border-radius:8px; margin:10px 0; display:none; }
         .status-msg.success { background:#c6f6d5; color:#22543d; border:1px solid #9ae6b4; }
         .status-msg.error { background:#fed7d7; color:#9b2c2c; border:1px solid #feb2b2; }
+        .parcelas-list { margin-top:10px; background:#fff; padding:10px; border-radius:8px; border:1px solid #e2e8f0; }
+        .parcela-item { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #edf2f7; }
+        .parcela-item:last-child { border-bottom:none; }
+        .parcela-soma { font-weight:600; color:#2d3748; margin-top:8px; text-align:right; }
+        .hidden { display:none; }
+        .inline-flex { display:inline-flex; gap:10px; align-items:center; }
     </style>
 </head>
 <body>
 <div class="container">
-    <h1>🏠 App Locação Compartilhado</h1>
+    <h1>🏠 App Locação com Parcelas</h1>
 
     <div class="tabs">
         <button class="tab-btn active" data-tab="tab1">📋 Imóveis</button>
@@ -65,7 +73,7 @@
         <button class="tab-btn" data-tab="tab4">📆 Calendário</button>
     </div>
 
-    <!-- TAB 1 -->
+    <!-- TAB 1: IMÓVEIS -->
     <div id="tab1" class="tab-content active">
         <div class="card">
             <h3>➕ Cadastrar Imóvel</h3>
@@ -81,7 +89,7 @@
         <div><h3>📌 Imóveis</h3><div id="listaImoveis"><div class="loading">Carregando...</div></div></div>
     </div>
 
-    <!-- TAB 2 -->
+    <!-- TAB 2: RESERVAS -->
     <div id="tab2" class="tab-content">
         <div class="card">
             <h3>➕ Nova Reserva</h3>
@@ -95,15 +103,42 @@
                 <div class="form-group"><label>Plataforma</label>
                     <select id="plataformaReserva"><option value="Particular">Particular</option><option value="Airbnb">Airbnb</option></select>
                 </div>
-                <div class="form-group"><label>Valor Total (R$)</label><input type="number" id="valorTotal" placeholder="1250" step="0.01"></div>
+                <div class="form-group">
+                    <label>Forma de Pagamento</label>
+                    <select id="formaPagamento">
+                        <option value="avista">À vista</option>
+                        <option value="parcelado">Parcelado</option>
+                    </select>
+                </div>
+                <div class="form-group" id="grupoValorTotal">
+                    <label>Valor Total (R$)</label>
+                    <input type="number" id="valorTotal" placeholder="0" step="0.01">
+                </div>
             </div>
-            <button class="btn" id="btnCadastrarReserva">Salvar Reserva</button>
+
+            <!-- Área de parcelas (visível apenas se "Parcelado") -->
+            <div id="areaParcelas" class="hidden">
+                <div class="form-row" style="margin-top:10px;">
+                    <div class="form-group" style="flex:1;"><label>Data Vencimento</label><input type="date" id="parcelaData"></div>
+                    <div class="form-group" style="flex:1;"><label>Valor (R$)</label><input type="number" id="parcelaValor" step="0.01"></div>
+                    <div class="form-group" style="flex:0 0 auto; display:flex; align-items:flex-end;">
+                        <button class="btn btn-success btn-sm" id="btnAdicionarParcela">➕ Adicionar</button>
+                    </div>
+                </div>
+                <div id="listaParcelasTemp" class="parcelas-list">
+                    <div class="vazio">Nenhuma parcela adicionada.</div>
+                </div>
+                <div id="somaParcelas" class="parcela-soma">Total: R$ 0,00</div>
+            </div>
+
+            <button class="btn" id="btnCadastrarReserva" style="margin-top:15px;">Salvar Reserva</button>
             <div id="statusReserva" class="status-msg"></div>
         </div>
+
         <div><h3>📌 Reservas</h3><div id="listaReservas"><div class="loading">Carregando...</div></div></div>
     </div>
 
-    <!-- TAB 3 -->
+    <!-- TAB 3: CONTRATO -->
     <div id="tab3" class="tab-content">
         <div class="card">
             <h3>📄 Gerar Contrato</h3>
@@ -119,7 +154,7 @@
         <button class="btn" id="btnImprimirContrato" style="margin-top:10px;">🖨️ Imprimir / PDF</button></div>
     </div>
 
-    <!-- TAB 4 -->
+    <!-- TAB 4: CALENDÁRIO -->
     <div id="tab4" class="tab-content">
         <div class="card">
             <h3>📆 Calendário</h3>
@@ -132,17 +167,16 @@
         </div>
     </div>
 
-    <div class="footer-msg">💡 <strong>Dados na nuvem (Supabase)</strong> – sincronizados entre dispositivos.</div>
+    <div class="footer-msg">💡 <strong>Dados na nuvem (Supabase)</strong> – sincronizados entre dispositivos. Suporte a parcelas!</div>
 </div>
 
 <script>
-    console.log('🚀 Inicializando app...');
+    console.log('🚀 Inicializando app com parcelas...');
 
     // ========== CONFIGURAÇÃO SUPABASE ==========
     const SUPABASE_URL = 'https://dyycjakgwedwemudhjac.supabase.co';
     const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5eWNqYWtnd2Vkd2VtdWRoamFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgwOTY3OTcsImV4cCI6MjEwMzY3Mjc5N30.rG8G6sCWHuBspYrICwWGJgpZN0KrzFCAl5WnB3GT-UQ';
 
-    // Usamos um nome diferente para evitar conflito com a global "supabase"
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
     console.log('✅ Cliente Supabase criado');
 
@@ -154,8 +188,14 @@
     }
 
     async function getReservas() {
-        const { data, error } = await supabaseClient.from('reservas').select('*').order('dataInicio');
+        const { data, error } = await supabaseClient.from('reservas').select('*').order('datainicio');
         if (error) { console.error('Erro getReservas:', error); return []; }
+        return data || [];
+    }
+
+    async function getParcelas(reservaId) {
+        const { data, error } = await supabaseClient.from('parcelas').select('*').eq('reserva_id', reservaId).order('data_vencimento');
+        if (error) { console.error('Erro getParcelas:', error); return []; }
         return data || [];
     }
 
@@ -170,13 +210,31 @@
         if (error) throw error;
     }
 
-    async function inserirReserva(reserva) {
-        const { data, error } = await supabaseClient.from('reservas').insert([reserva]).select();
-        if (error) throw error;
-        return data[0];
+    async function inserirReservaComParcelas(reserva, parcelas) {
+        // 1. Insere a reserva
+        const { data: reservaData, error: errReserva } = await supabaseClient.from('reservas').insert([reserva]).select();
+        if (errReserva) throw new Error('Erro ao inserir reserva: ' + errReserva.message);
+        const reservaInserida = reservaData[0];
+
+        // 2. Se houver parcelas, insere cada uma
+        if (parcelas && parcelas.length > 0) {
+            const parcelasParaInserir = parcelas.map(p => ({
+                id: p.id || gerarId(),
+                reserva_id: reservaInserida.id,
+                data_vencimento: p.data_vencimento,
+                valor: p.valor
+            }));
+            const { error: errParcelas } = await supabaseClient.from('parcelas').insert(parcelasParaInserir);
+            if (errParcelas) {
+                // Se falhar, podemos tentar excluir a reserva? Melhor lançar erro e avisar.
+                throw new Error('Erro ao inserir parcelas: ' + errParcelas.message);
+            }
+        }
+        return reservaInserida;
     }
 
     async function excluirReservaDB(id) {
+        // O cascade já exclui as parcelas
         const { error } = await supabaseClient.from('reservas').delete().eq('id', id);
         if (error) throw error;
     }
@@ -184,6 +242,9 @@
     // ========== VARIÁVEIS GLOBAIS ==========
     let imoveisCache = [];
     let reservasCache = [];
+    let parcelasCache = {}; // chave: reserva_id, valor: array de parcelas
+
+    let parcelasTemp = []; // para o formulário de nova reserva
 
     function gerarId() { return Date.now().toString(36) + Math.random().toString(36).substr(2,5); }
 
@@ -203,11 +264,19 @@
         return found && found.cor ? found.cor : '#4299e1';
     }
 
+    function formatCurrency(v) {
+        return 'R$ ' + parseFloat(v).toFixed(2).replace('.', ',');
+    }
+
     // ========== RENDERIZAÇÃO ==========
     async function renderTudo() {
         try {
             imoveisCache = await getImoveis();
             reservasCache = await getReservas();
+            // Carregar parcelas para cada reserva
+            for (let r of reservasCache) {
+                parcelasCache[r.id] = await getParcelas(r.id);
+            }
             console.log(`📦 ${imoveisCache.length} imóveis, ${reservasCache.length} reservas carregados.`);
         } catch(e) {
             console.error('Erro ao carregar dados:', e);
@@ -232,7 +301,7 @@
                     <div class="info">
                         <strong>${im.nome}</strong>
                         <span>📍 ${im.endereco}</span>
-                        <span class="badge">R$ ${parseFloat(im.diaria).toFixed(2)}/diária</span>
+                        <span class="badge">${formatCurrency(im.diaria)}/diária</span>
                         <span><span class="color-sample" style="background:${im.cor||'#4299e1'};"></span></span>
                     </div>
                     <button class="btn btn-danger" onclick="excluirImovel('${im.id}')">Excluir</button>
@@ -246,18 +315,24 @@
         if (!reservasCache.length) {
             div.innerHTML = '<div class="vazio">Nenhuma reserva registrada.</div>';
         } else {
-            div.innerHTML = reservasCache.map(r => `
-                <div class="list-item">
-                    <div class="info">
-                        <strong>${r.hospede}</strong>
-                        <span>🏠 ${getImovelNome(r.imovelId)}</span>
-                        <span>📅 ${formatDate(r.dataInicio)} a ${formatDate(r.dataFim)}</span>
-                        <span class="badge">${r.plataforma}</span>
-                        <span>💰 R$ ${parseFloat(r.valorTotal).toFixed(2)}</span>
+            div.innerHTML = reservasCache.map(r => {
+                const parcelas = parcelasCache[r.id] || [];
+                const numParcelas = parcelas.length;
+                const infoPag = r.forma_pagamento === 'avista' ? 'À vista' : `${numParcelas}x parcelas`;
+                return `
+                    <div class="list-item">
+                        <div class="info">
+                            <strong>${r.hospede}</strong>
+                            <span>🏠 ${getImovelNome(r.imovelId)}</span>
+                            <span>📅 ${formatDate(r.datainicio)} a ${formatDate(r.datafim)}</span>
+                            <span class="badge">${r.plataforma}</span>
+                            <span class="badge badge-green">${infoPag}</span>
+                            <span>💰 ${formatCurrency(r.valor_total)}</span>
+                        </div>
+                        <button class="btn btn-danger" onclick="excluirReserva('${r.id}')">Excluir</button>
                     </div>
-                    <button class="btn btn-danger" onclick="excluirReserva('${r.id}')">Excluir</button>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
     }
 
@@ -274,7 +349,7 @@
             return;
         }
         sel.innerHTML = reservasCache.map(r =>
-            `<option value="${r.id}">${r.hospede} - ${getImovelNome(r.imovelId)} (${formatDate(r.dataInicio)})</option>`
+            `<option value="${r.id}">${r.hospede} - ${getImovelNome(r.imovelId)} (${formatDate(r.datainicio)})</option>`
         ).join('');
     }
 
@@ -293,10 +368,8 @@
         setTimeout(() => el.style.display = 'none', 5000);
     }
 
-    // ========== CRUD ==========
-    // Usamos event listeners em vez de onclick para evitar conflitos globais
+    // ========== CRUD IMÓVEIS ==========
     document.getElementById('btnCadastrarImovel').addEventListener('click', async function() {
-        console.log('🔘 Cadastrar Imóvel clicado');
         const nome = document.getElementById('nomeImovel').value.trim();
         const endereco = document.getElementById('enderecoImovel').value.trim();
         const diaria = parseFloat(document.getElementById('diariaImovel').value);
@@ -329,30 +402,115 @@
         }
     };
 
+    // ========== PARCELAS (parte dinâmica) ==========
+    function atualizarListaParcelasTemp() {
+        const div = document.getElementById('listaParcelasTemp');
+        if (parcelasTemp.length === 0) {
+            div.innerHTML = '<div class="vazio">Nenhuma parcela adicionada.</div>';
+        } else {
+            div.innerHTML = parcelasTemp.map((p, idx) => `
+                <div class="parcela-item">
+                    <span>${formatDate(p.data_vencimento)} - ${formatCurrency(p.valor)}</span>
+                    <button class="btn btn-danger btn-sm" onclick="removerParcelaTemp(${idx})">✕</button>
+                </div>
+            `).join('');
+        }
+        const soma = parcelasTemp.reduce((acc, p) => acc + p.valor, 0);
+        document.getElementById('somaParcelas').textContent = `Total parcelas: ${formatCurrency(soma)}`;
+        // Atualiza o campo valorTotal com a soma
+        document.getElementById('valorTotal').value = soma.toFixed(2);
+    }
+
+    window.removerParcelaTemp = function(idx) {
+        parcelasTemp.splice(idx, 1);
+        atualizarListaParcelasTemp();
+    };
+
+    document.getElementById('btnAdicionarParcela').addEventListener('click', function() {
+        const data = document.getElementById('parcelaData').value;
+        const valor = parseFloat(document.getElementById('parcelaValor').value);
+        if (!data || isNaN(valor) || valor <= 0) {
+            alert('Preencha data e valor da parcela.');
+            return;
+        }
+        parcelasTemp.push({ data_vencimento: data, valor: valor });
+        document.getElementById('parcelaData').value = '';
+        document.getElementById('parcelaValor').value = '';
+        atualizarListaParcelasTemp();
+    });
+
+    // Mostrar/esconder área de parcelas conforme forma de pagamento
+    document.getElementById('formaPagamento').addEventListener('change', function() {
+        const area = document.getElementById('areaParcelas');
+        if (this.value === 'parcelado') {
+            area.classList.remove('hidden');
+        } else {
+            area.classList.add('hidden');
+            parcelasTemp = [];
+            atualizarListaParcelasTemp();
+        }
+    });
+
+    // ========== CRUD RESERVAS ==========
     document.getElementById('btnCadastrarReserva').addEventListener('click', async function() {
-        console.log('🔘 Cadastrar Reserva clicado');
         const hospede = document.getElementById('nomeHospede').value.trim();
         const imovelId = document.getElementById('imovelReserva').value;
         const dataInicio = document.getElementById('dataInicio').value;
         const dataFim = document.getElementById('dataFim').value;
         const plataforma = document.getElementById('plataformaReserva').value;
-        const valorTotal = parseFloat(document.getElementById('valorTotal').value);
+        const formaPagamento = document.getElementById('formaPagamento').value;
+        let valorTotal = parseFloat(document.getElementById('valorTotal').value);
+
         if (!hospede || !imovelId || !dataInicio || !dataFim || isNaN(valorTotal) || valorTotal <= 0) {
-            showStatus('statusReserva', 'Preencha todos os campos.', 'error');
+            showStatus('statusReserva', 'Preencha todos os campos corretamente.', 'error');
             return;
         }
         if (new Date(dataInicio) >= new Date(dataFim)) {
             showStatus('statusReserva', 'Data início deve ser anterior ao fim.', 'error');
             return;
         }
+
+        let parcelasParaEnviar = [];
+        if (formaPagamento === 'parcelado') {
+            if (parcelasTemp.length === 0) {
+                showStatus('statusReserva', 'Adicione pelo menos uma parcela.', 'error');
+                return;
+            }
+            const somaParcelas = parcelasTemp.reduce((acc, p) => acc + p.valor, 0);
+            if (Math.abs(somaParcelas - valorTotal) > 0.01) {
+                showStatus('statusReserva', `A soma das parcelas (${formatCurrency(somaParcelas)}) não confere com o valor total (${formatCurrency(valorTotal)}).`, 'error');
+                return;
+            }
+            parcelasParaEnviar = parcelasTemp.map(p => ({
+                id: gerarId(),
+                data_vencimento: p.data_vencimento,
+                valor: p.valor
+            }));
+        }
+
         try {
-            await inserirReserva({ id: gerarId(), hospede, imovelId, dataInicio, dataFim, plataforma, valorTotal });
+            const reserva = {
+                id: gerarId(),
+                hospede,
+                imovelId,
+                datainicio: dataInicio,
+                datafim: dataFim,
+                plataforma,
+                forma_pagamento: formaPagamento,
+                valor_total: valorTotal
+            };
+            await inserirReservaComParcelas(reserva, parcelasParaEnviar);
+            // Limpar formulário
             document.getElementById('nomeHospede').value = '';
             document.getElementById('dataInicio').value = '';
             document.getElementById('dataFim').value = '';
             document.getElementById('valorTotal').value = '';
+            parcelasTemp = [];
+            atualizarListaParcelasTemp();
+            document.getElementById('areaParcelas').classList.add('hidden');
+            document.getElementById('formaPagamento').value = 'avista';
             await renderTudo();
-            showStatus('statusReserva', 'Reserva cadastrada!', 'success');
+            showStatus('statusReserva', 'Reserva cadastrada com sucesso!', 'success');
         } catch(err) {
             showStatus('statusReserva', 'Erro: ' + err.message, 'error');
         }
@@ -371,7 +529,7 @@
     };
 
     // ========== CONTRATO ==========
-    document.getElementById('btnGerarContrato').addEventListener('click', function() {
+    document.getElementById('btnGerarContrato').addEventListener('click', async function() {
         const sel = document.getElementById('selectContrato');
         const reservaId = sel.value;
         if (!reservaId) { alert('Selecione uma reserva.'); return; }
@@ -382,9 +540,28 @@
         const enderecoImovel = imovel ? imovel.endereco : 'ENDEREÇO NÃO ENCONTRADO';
         const diaria = imovel ? imovel.diaria : 0;
 
-        const dtInicio = new Date(reserva.dataInicio+'T00:00:00');
-        const dtFim = new Date(reserva.dataFim+'T00:00:00');
+        // Buscar parcelas (já estão em cache)
+        let parcelas = parcelasCache[reservaId] || [];
+        // Se não tiver em cache (pode acontecer se a página foi recarregada), buscar
+        if (parcelas.length === 0 && reserva.forma_pagamento === 'parcelado') {
+            parcelas = await getParcelas(reservaId);
+            parcelasCache[reservaId] = parcelas;
+        }
+
+        const dtInicio = new Date(reserva.datainicio + 'T00:00:00');
+        const dtFim = new Date(reserva.datafim + 'T00:00:00');
         const diffDays = Math.ceil(Math.abs(dtFim - dtInicio) / (1000*60*60*24));
+
+        // Montar lista de parcelas no contrato
+        let textoParcelas = '';
+        if (reserva.forma_pagamento === 'avista') {
+            textoParcelas = 'Pagamento à vista no valor total de R$ ' + parseFloat(reserva.valor_total).toFixed(2).replace('.', ',');
+        } else {
+            textoParcelas = 'Pagamento parcelado em ' + parcelas.length + ' vezes, conforme abaixo:\n';
+            parcelas.forEach((p, idx) => {
+                textoParcelas += `  ${idx+1}ª parcela: R$ ${parseFloat(p.valor).toFixed(2).replace('.', ',')} - vencimento ${formatDate(p.data_vencimento)}\n`;
+            });
+        }
 
         const modelo = `
     CONTRATO DE LOCAÇÃO POR TEMPORADA
@@ -399,8 +576,8 @@
     perfeito estado de conservação, conforme o recebeu.
 
     Segunda - O aluguel da diária é de R$ {{VALOR_DIARIA}}, e o total no período
-    é de R$ {{VALOR_TOTAL}} ({{VALOR_EXTENSO}}) mais a taxa de limpeza (quando aplicável).
-    O pagamento deverá ocorrer conforme acordado entre as partes.
+    é de R$ {{VALOR_TOTAL}} ({{VALOR_EXTENSO}}), com as seguintes condições de pagamento:
+    {{CONDICOES_PAGAMENTO}}
 
     Terceira - A entrada no imóvel deverá ser realizada no dia {{DATA_INICIO}}
     entre as 14:00 e 18:00, fora desse horário deverá ser combinado. E a saída
@@ -482,13 +659,13 @@
             .replace(/\{\{NOME_HOSPEDE\}\}/g, reserva.hospede)
             .replace(/\{\{NOME_IMOVEL\}\}/g, nomeImovel)
             .replace(/\{\{ENDERECO_IMOVEL\}\}/g, enderecoImovel)
-            .replace(/\{\{DATA_INICIO\}\}/g, formatDate(reserva.dataInicio))
-            .replace(/\{\{DATA_FIM\}\}/g, formatDate(reserva.dataFim))
+            .replace(/\{\{DATA_INICIO\}\}/g, formatDate(reserva.datainicio))
+            .replace(/\{\{DATA_FIM\}\}/g, formatDate(reserva.datafim))
             .replace(/\{\{TOTAL_DIAS\}\}/g, diffDays)
-            .replace(/\{\{VALOR_TOTAL\}\}/g, parseFloat(reserva.valorTotal).toFixed(2).replace('.',','))
-            .replace(/\{\{VALOR_EXTENSO\}\}/g, parseFloat(reserva.valorTotal).toFixed(2).replace('.',',')+' (valor em reais)')
-            .replace(/\{\{VALOR_DIARIA\}\}/g, parseFloat(diaria).toFixed(2).replace('.',','))
-            .replace(/\{\{PLATAFORMA\}\}/g, reserva.plataforma)
+            .replace(/\{\{VALOR_TOTAL\}\}/g, parseFloat(reserva.valor_total).toFixed(2).replace('.', ','))
+            .replace(/\{\{VALOR_EXTENSO\}\}/g, parseFloat(reserva.valor_total).toFixed(2).replace('.', ',') + ' (valor em reais)')
+            .replace(/\{\{VALOR_DIARIA\}\}/g, parseFloat(diaria).toFixed(2).replace('.', ','))
+            .replace(/\{\{CONDICOES_PAGAMENTO\}\}/g, textoParcelas)
             .replace(/\{\{DATA_ATUAL\}\}/g, new Date().toLocaleDateString('pt-BR'));
 
         document.getElementById('contratoGerado').innerHTML = contrato;
@@ -521,8 +698,8 @@
             reservasCache.forEach(r => {
                 eventos.push({
                     title: r.hospede + ' (' + getImovelNome(r.imovelId) + ')',
-                    start: r.dataInicio,
-                    end: r.dataFim,
+                    start: r.datainicio,
+                    end: r.datafim,
                     backgroundColor: getImovelCor(r.imovelId),
                     borderColor: getImovelCor(r.imovelId),
                     textColor: '#fff',
@@ -533,8 +710,8 @@
             reservasCache.filter(r => r.imovelId === value).forEach(r => {
                 eventos.push({
                     title: r.hospede,
-                    start: r.dataInicio,
-                    end: r.dataFim,
+                    start: r.datainicio,
+                    end: r.datafim,
                     backgroundColor: getImovelCor(value),
                     borderColor: getImovelCor(value),
                     textColor: '#fff',
@@ -557,7 +734,9 @@
                 if (reservaId) {
                     const r = reservasCache.find(r => r.id === reservaId);
                     if (r) {
-                        alert(`Reserva de ${r.hospede}\nImóvel: ${getImovelNome(r.imovelId)}\nPeríodo: ${formatDate(r.dataInicio)} a ${formatDate(r.dataFim)}\nPlataforma: ${r.plataforma}\nValor: R$ ${parseFloat(r.valorTotal).toFixed(2)}`);
+                        const parcelas = parcelasCache[r.id] || [];
+                        const infoPag = r.forma_pagamento === 'avista' ? 'À vista' : `${parcelas.length}x parcelas`;
+                        alert(`Reserva de ${r.hospede}\nImóvel: ${getImovelNome(r.imovelId)}\nPeríodo: ${formatDate(r.datainicio)} a ${formatDate(r.datafim)}\nPlataforma: ${r.plataforma}\nValor: ${formatCurrency(r.valor_total)}\nPagamento: ${infoPag}`);
                     }
                 }
             }
@@ -582,7 +761,7 @@
     window.addEventListener('load', async function() {
         await renderTudo();
         if (document.getElementById('tab4').classList.contains('active')) renderCalendario();
-        console.log('✅ App pronto!');
+        console.log('✅ App com parcelas pronto!');
     });
 </script>
 </body>
