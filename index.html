@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App Locação Compartilhado</title>
+    <!-- FullCalendar CDN -->
+    <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/moment.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/pt-br.js"></script>
+    <!-- Supabase Client -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background: #f0f4f8;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+        }
+        h1 {
+            color: #1a202c;
+            font-size: 28px;
+            border-bottom: 3px solid #4299e1;
+            padding-bottom: 10px;
+            margin-bottom: 30px;
+        }
+        .tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            background: #edf2f7;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: 600;
+            color: #4a5568;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 14px;
+        }
+        .tab-btn.active {
+            background: #4299e1;
+            color: #fff;
+        }
+        .tab-btn:hover {
+            transform: scale(1.02);
+        }
+        .tab-content {
+            display: none;
+            animation: fade 0.3s;
+        }
+        .tab-content.active {
+            display: block;
+        }
+        @keyframes fade {
+            from { opacity: 0.4; }
+            to { opacity: 1; }
+        }
+        .card {
+            background: #f7fafc;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            border: 1px solid #e2e8f0;
+        }
+        .card h3 {
+            margin-bottom: 15px;
+            color: #2d3748;
+        }
+        .form-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .form-group {
+            flex: 1 1 200px;
+            min-width: 150px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: #4a5568;
+            margin-bottom: 4px;
+        }
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 8px;
+            font-size: 14px;
+            background: #fff;
+        }
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: #4299e1;
+            box-shadow: 0 0 0 3px rgba(66,153,225,0.3);
+        }
+        .btn {
+            background: #4299e1;
+            color: white;
+            padding: 10px 24px;
+            border: none;
+            border-radius: 30px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 14px;
+        }
+        .btn:hover {
+            background: #3182ce;
+            transform: translateY(-1px);
+        }
+        .btn-danger {
+            background: #fc8181;
+        }
+        .btn-danger:hover {
+            background: #f56565;
+        }
+        .btn-success {
+            background: #48bb78;
+        }
+        .btn-success:hover {
+            background: #38a169;
+        }
+        .list-item {
+            background: white;
+            padding: 14px 18px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            border: 1px solid #e2e8f0;
+        }
+        .list-item .info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px 20px;
+            align-items: baseline;
+        }
+        .list-item .badge {
+            background: #bee3f8;
+            color: #2b6cb0;
+            padding: 2px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .contrato-box {
+            background: #fff;
+            border: 2px dashed #2b6cb0;
+            padding: 30px;
+            border-radius: 12px;
+            margin-top: 20px;
+            white-space: pre-wrap;
+            font-family: 'Times New Roman', serif;
+            font-size: 15px;
+            line-height: 1.8;
+            color: #1a202c;
+        }
+        .contrato-box strong {
+            color: #2b6cb0;
+        }
+        .vazio {
+            color: #a0aec0;
+            font-style: italic;
+            padding: 10px 0;
+        }
+        .footer-msg {
+            margin-top: 30px;
+            padding: 15px;
+            background: #ebf8ff;
+            border-radius: 10px;
+            color: #2b6cb0;
+            font-size: 14px;
+            border-left: 4px solid #4299e1;
+        }
+        #calendar {
+            max-width: 100%;
+            margin: 0 auto;
+            padding: 10px 0;
+        }
+        .calendario-controles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+        .calendario-controles label {
+            font-weight: 600;
+            color: #2d3748;
+        }
+        #calImovelSelect {
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e0;
+            background: #fff;
+            font-size: 14px;
+        }
+        .color-sample {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            margin-right: 5px;
+        }
+        .loading {
+            text-align: center;
+            color: #4a5568;
+            padding: 20px;
+        }
+        .status-msg {
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            display: none;
+        }
+        .status-msg.success {
+            background: #c6f6d5;
+            color: #22543d;
+            border: 1px solid #9ae6b4;
+        }
+        .status-msg.error {
+            background: #fed7d7;
+            color: #9b2c2c;
+            border: 1px solid #feb2b2;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🏠 App Locação Compartilhado</h1>
+
+    <!-- TABS -->
+    <div class="tabs">
+        <button class="tab-btn active" data-tab="tab1">📋 Imóveis</button>
+        <button class="tab-btn" data-tab="tab2">📅 Reservas</button>
+        <button class="tab-btn" data-tab="tab3">📄 Contrato</button>
+        <button class="tab-btn" data-tab="tab4">📆 Calendário</button>
+    </div>
+
+    <!-- TAB 1: IMÓVEIS -->
+    <div id="tab1" class="tab-content active">
+        <div class="card">
+            <h3>➕ Cadastrar Imóvel</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Nome (ex: Apt 101)</label>
+                    <input type="text" id="nomeImovel" placeholder="Ex: Cobertura Vista Mar">
+                </div>
+                <div class="form-group">
+                    <label>Endereço</label>
+                    <input type="text" id="enderecoImovel" placeholder="Rua, número, bairro">
+                </div>
+                <div class="form-group">
+                    <label>Valor da Diária (R$)</label>
+                    <input type="number" id="diariaImovel" placeholder="250" step="0.01">
+                </div>
+                <div class="form-group">
+                    <label>Cor no Calendário</label>
+                    <input type="color" id="corImovel" value="#4299e1">
+                </div>
+            </div>
+            <button class="btn" onclick="cadastrarImovel()">Salvar Imóvel</button>
+            <div id="statusImovel" class="status-msg"></div>
+        </div>
+
+        <div>
+            <h3>📌 Imóveis Cadastrados</h3>
+            <div id="listaImoveis"><div class="loading">Carregando...</div></div>
+        </div>
+    </div>
+
+    <!-- TAB 2: RESERVAS -->
+    <div id="tab2" class="tab-content">
+        <div class="card">
+            <h3>➕ Nova Reserva</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Hóspede (nome completo)</label>
+                    <input type="text" id="nomeHospede" placeholder="João da Silva">
+                </div>
+                <div class="form-group">
+                    <label>Imóvel</label>
+                    <select id="imovelReserva"></select>
+                </div>
+                <div class="form-group">
+                    <label>Data Início</label>
+                    <input type="date" id="dataInicio">
+                </div>
+                <div class="form-group">
+                    <label>Data Fim</label>
+                    <input type="date" id="dataFim">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Plataforma</label>
+                    <select id="plataformaReserva">
+                        <option value="Particular">Particular</option>
+                        <option value="Airbnb">Airbnb</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Valor Total (R$)</label>
+                    <input type="number" id="valorTotal" placeholder="Ex: 1250" step="0.01">
+                </div>
+            </div>
+            <button class="btn" onclick="cadastrarReserva()">Salvar Reserva</button>
+            <div id="statusReserva" class="status-msg"></div>
+        </div>
+
+        <div>
+            <h3>📌 Reservas Registradas</h3>
+            <div id="listaReservas"><div class="loading">Carregando...</div></div>
+        </div>
+    </div>
+
+    <!-- TAB 3: CONTRATO -->
+    <div id="tab3" class="tab-content">
+        <div class="card">
+            <h3>📄 Gerar Contrato a partir de uma Reserva</h3>
+            <p style="margin-bottom:15px; color:#4a5568;">Selecione uma reserva abaixo e clique em "Gerar Contrato". O sistema vai preencher seu modelo automaticamente.</p>
+            <div class="form-row">
+                <div class="form-group" style="flex:3;">
+                    <label>Escolha a reserva</label>
+                    <select id="selectContrato"></select>
+                </div>
+                <div class="form-group" style="flex:1; display:flex; align-items:flex-end;">
+                    <button class="btn btn-success" onclick="gerarContrato()" style="width:100%;">📄 Gerar Contrato</button>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <h3>📝 Visualização do Contrato</h3>
+            <div id="contratoGerado" class="contrato-box">
+                <span style="color:#a0aec0;">Nenhum contrato gerado ainda. Selecione uma reserva e clique no botão.</span>
+            </div>
+            <button class="btn" onclick="imprimirContrato()" style="margin-top:10px;">🖨️ Imprimir / Salvar PDF</button>
+        </div>
+    </div>
+
+    <!-- TAB 4: CALENDÁRIO -->
+    <div id="tab4" class="tab-content">
+        <div class="card">
+            <h3>📆 Visualização de Disponibilidade</h3>
+            <div class="calendario-controles">
+                <label for="calImovelSelect">Exibir:</label>
+                <select id="calImovelSelect">
+                    <option value="all">📊 Todos os imóveis (sobrepostos)</option>
+                </select>
+                <span style="font-size:13px; color:#4a5568;">
+                    <span class="color-sample" style="background:#4299e1;"></span> Cada imóvel tem sua cor
+                </span>
+            </div>
+            <div id="calendar"></div>
+        </div>
+    </div>
+
+    <div class="footer-msg">
+        💡 <strong>Dados salvos na nuvem (Supabase)</strong> – Você e sua esposa veem os mesmos dados em qualquer dispositivo!
+    </div>
+</div>
+
+<script>
+    // ============================================================
+    // CONFIGURAÇÃO DO SUPABASE (já preenchida com seus dados)
+    // ============================================================
+    const SUPABASE_URL = 'https://dyycjakgwedwemudhjac.supabase.co';
+    const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImR5eWNqYWtnd2Vkd2VtdWRoamFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgwOTY3OTcsImV4cCI6MjEwMzY3Mjc5N30.rG8G6sCWHuBspYrICwWGJgpZN0KrzFCAl5WnB3GT-UQ';
+
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    // ============================================================
+    // FUNÇÕES DE BANCO DE DADOS
+    // ============================================================
+
+    // ---------- IMÓVEIS ----------
+    async function getImoveis() {
+        const { data, error } = await supabase.from('imoveis').select('*').order('nome');
+        if (error) {
+            console.error('Erro ao buscar imóveis:', error);
+            return [];
+        }
+        return data || [];
+    }
+
+    async function inserirImovel(imovel) {
+        const { data, error } = await supabase.from('imoveis').insert([imovel]).select();
+        if (error) throw error;
+        return data[0];
+    }
+
+    async function excluirImovelDB(id) {
+        const { error } = await supabase.from('imoveis').delete().eq('id', id);
+        if (error) throw error;
+    }
+
+    // ---------- RESERVAS ----------
+    async function getReservas() {
+        const { data, error } = await supabase.from('reservas').select('*').order('dataInicio');
+        if (error) {
+            console.error('Erro ao buscar reservas:', error);
+            return [];
+        }
+        return data || [];
+    }
+
+    async function inserirReserva(reserva) {
+        const { data, error } = await supabase.from('reservas').insert([reserva]).select();
+        if (error) throw error;
+        return data[0];
+    }
+
+    async function excluirReservaDB(id) {
+        const { error } = await supabase.from('reservas').delete().eq('id', id);
+        if (error) throw error;
+    }
+
+    // ============================================================
+    // VARIÁVEIS GLOBAIS E AUXILIARES
+    // ============================================================
+
+    let imoveisCache = [];
+    let reservasCache = [];
+
+    function gerarId() {
+        return Date.now().toString(36) + Math.random().toString(36).substr(2, 5);
+    }
+
+    function formatDate(dateStr) {
+        if (!dateStr) return '';
+        const d = new Date(dateStr + 'T00:00:00');
+        return d.toLocaleDateString('pt-BR');
+    }
+
+    function getImovelNome(id) {
+        const found = imoveisCache.find(i => i.id === id);
+        return found ? found.nome : 'Imóvel removido';
+    }
+
+    function getImovelCor(id) {
+        const found = imoveisCache.find(i => i.id === id);
+        return found && found.cor ? found.cor : '#4299e1';
+    }
+
+    // ---------- RENDERIZAÇÃO ----------
+    async function renderTudo() {
+        try {
+            imoveisCache = await getImoveis();
+            reservasCache = await getReservas();
+        } catch (e) {
+            console.error('Erro ao carregar dados:', e);
+            showStatus('statusImovel', 'Erro ao carregar dados do servidor. Verifique sua conexão.', 'error');
+            return;
+        }
+        renderImoveis();
+        renderReservas();
+        atualizarSelectImoveis();
+        atualizarSelectContrato();
+        atualizarSelectCalendario();
+        renderCalendario();
+    }
+
+    function renderImoveis() {
+        const div = document.getElementById('listaImoveis');
+        if (imoveisCache.length === 0) {
+            div.innerHTML = '<div class="vazio">Nenhum imóvel cadastrado ainda.</div>';
+        } else {
+            div.innerHTML = imoveisCache.map(im => `
+                    <div class="list-item">
+                        <div class="info">
+                            <strong>${im.nome}</strong>
+                            <span>📍 ${im.endereco}</span>
+                            <span class="badge">R$ ${parseFloat(im.diaria).toFixed(2)} / diária</span>
+                            <span><span class="color-sample" style="background:${im.cor || '#4299e1'};"></span></span>
+                        </div>
+                        <button class="btn btn-danger" onclick="excluirImovel('${im.id}')">Excluir</button>
+                    </div>
+                `).join('');
+        }
+    }
+
+    function renderReservas() {
+        const div = document.getElementById('listaReservas');
+        if (reservasCache.length === 0) {
+            div.innerHTML = '<div class="vazio">Nenhuma reserva registrada.</div>';
+        } else {
+            div.innerHTML = reservasCache.map(r => `
+                    <div class="list-item">
+                        <div class="info">
+                            <strong>${r.hospede}</strong>
+                            <span>🏠 ${getImovelNome(r.imovelId)}</span>
+                            <span>📅 ${formatDate(r.dataInicio)} a ${formatDate(r.dataFim)}</span>
+                            <span class="badge">${r.plataforma}</span>
+                            <span>💰 R$ ${parseFloat(r.valorTotal).toFixed(2)}</span>
+                        </div>
+                        <button class="btn btn-danger" onclick="excluirReserva('${r.id}')">Excluir</button>
+                    </div>
+                `).join('');
+        }
+    }
+
+    function atualizarSelectImoveis() {
+        const select = document.getElementById('imovelReserva');
+        select.innerHTML = imoveisCache.map(i => `<option value="${i.id}">${i.nome}</option>`).join('');
+        if (imoveisCache.length === 0) {
+            select.innerHTML = '<option value="">Nenhum imóvel cadastrado</option>';
+        }
+    }
+
+    function atualizarSelectContrato() {
+        const select = document.getElementById('selectContrato');
+        if (reservasCache.length === 0) {
+            select.innerHTML = '<option value="">Nenhuma reserva disponível</option>';
+            return;
+        }
+        select.innerHTML = reservasCache.map(r => `
+                <option value="${r.id}">${r.hospede} - ${getImovelNome(r.imovelId)} (${formatDate(r.dataInicio)})</option>
+            `).join('');
+    }
+
+    function atualizarSelectCalendario() {
+        const select = document.getElementById('calImovelSelect');
+        let html = '<option value="all">📊 Todos os imóveis (sobrepostos)</option>';
+        imoveisCache.forEach(im => {
+            html += `<option value="${im.id}">${im.nome}</option>`;
+        });
+        select.innerHTML = html;
+    }
+
+    // ---------- STATUS MESSAGES ----------
+    function showStatus(elementId, message, type = 'success') {
+        const el = document.getElementById(elementId);
+        el.textContent = message;
+        el.className = 'status-msg ' + type;
+        el.style.display = 'block';
+        setTimeout(() => {
+            el.style.display = 'none';
+        }, 5000);
+    }
+
+    // ---------- CRUD IMÓVEIS ----------
+    async function cadastrarImovel() {
+        const nome = document.getElementById('nomeImovel').value.trim();
+        const endereco = document.getElementById('enderecoImovel').value.trim();
+        const diaria = parseFloat(document.getElementById('diariaImovel').value);
+        const cor = document.getElementById('corImovel').value;
+
+        if (!nome || !endereco || isNaN(diaria) || diaria <= 0) {
+            showStatus('statusImovel', 'Preencha todos os campos corretamente (diária > 0).', 'error');
+            return;
+        }
+
+        try {
+            await inserirImovel({ id: gerarId(), nome, endereco, diaria, cor });
+            document.getElementById('nomeImovel').value = '';
+            document.getElementById('enderecoImovel').value = '';
+            document.getElementById('diariaImovel').value = '';
+            document.getElementById('corImovel').value = '#4299e1';
+            await renderTudo();
+            showStatus('statusImovel', 'Imóvel cadastrado com sucesso!', 'success');
+        } catch (err) {
+            showStatus('statusImovel', 'Erro ao cadastrar: ' + err.message, 'error');
+        }
+    }
+
+    async function excluirImovel(id) {
+        if (!confirm('Tem certeza que deseja excluir este imóvel? As reservas vinculadas também serão excluídas.')) return;
+        try {
+            await excluirImovelDB(id);
+            await renderTudo();
+            showStatus('statusImovel', 'Imóvel excluído com sucesso.', 'success');
+        } catch (err) {
+            showStatus('statusImovel', 'Erro ao excluir: ' + err.message, 'error');
+        }
+    }
+
+    // ---------- CRUD RESERVAS ----------
+    async function cadastrarReserva() {
+        const hospede = document.getElementById('nomeHospede').value.trim();
+        const imovelId = document.getElementById('imovelReserva').value;
+        const dataInicio = document.getElementById('dataInicio').value;
+        const dataFim = document.getElementById('dataFim').value;
+        const plataforma = document.getElementById('plataformaReserva').value;
+        const valorTotal = parseFloat(document.getElementById('valorTotal').value);
+
+        if (!hospede || !imovelId || !dataInicio || !dataFim || isNaN(valorTotal) || valorTotal <= 0) {
+            showStatus('statusReserva', 'Preencha todos os campos corretamente.', 'error');
+            return;
+        }
+        if (new Date(dataInicio) >= new Date(dataFim)) {
+            showStatus('statusReserva', 'A data de início deve ser anterior à data de fim.', 'error');
+            return;
+        }
+
+        try {
+            await inserirReserva({ id: gerarId(), hospede, imovelId, dataInicio, dataFim, plataforma, valorTotal });
+            document.getElementById('nomeHospede').value = '';
+            document.getElementById('dataInicio').value = '';
+            document.getElementById('dataFim').value = '';
+            document.getElementById('valorTotal').value = '';
+            await renderTudo();
+            showStatus('statusReserva', 'Reserva cadastrada com sucesso!', 'success');
+        } catch (err) {
+            showStatus('statusReserva', 'Erro ao cadastrar: ' + err.message, 'error');
+        }
+    }
+
+    async function excluirReserva(id) {
+        if (!confirm('Excluir esta reserva?')) return;
+        try {
+            await excluirReservaDB(id);
+            await renderTudo();
+            document.getElementById('contratoGerado').innerHTML = '<span style="color:#a0aec0;">Contrato anterior foi removido pois a reserva foi excluída.</span>';
+            showStatus('statusReserva', 'Reserva excluída.', 'success');
+        } catch (err) {
+            showStatus('statusReserva', 'Erro ao excluir: ' + err.message, 'error');
+        }
+    }
+
+    // ---------- CONTRATO ----------
+    function gerarContrato() {
+        const select = document.getElementById('selectContrato');
+        const reservaId = select.value;
+        if (!reservaId) {
+            alert('Selecione uma reserva primeiro.');
+            return;
+        }
+
+        const reserva = reservasCache.find(r => r.id === reservaId);
+        if (!reserva) {
+            alert('Reserva não encontrada.');
+            return;
+        }
+
+        const imovel = imoveisCache.find(i => i.id === reserva.imovelId);
+        const nomeImovel = imovel ? imovel.nome : 'IMÓVEL NÃO ENCONTRADO';
+        const enderecoImovel = imovel ? imovel.endereco : 'ENDEREÇO NÃO ENCONTRADO';
+        const diaria = imovel ? imovel.diaria : 0;
+
+        const dtInicio = new Date(reserva.dataInicio + 'T00:00:00');
+        const dtFim = new Date(reserva.dataFim + 'T00:00:00');
+        const diffTime = Math.abs(dtFim - dtInicio);
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+        function numeroPorExtenso(valor) {
+            return valor.toFixed(2).replace('.', ',') + ' (valor em reais)';
+        }
+
+        const modelo = `
+    CONTRATO DE LOCAÇÃO POR TEMPORADA
+
+    Os signatários deste instrumento, devidamente qualificados, têm entre
+    si, justo e acertado o presente Contrato, que se regerá pela Lei
+    8.245/91 e pelas cláusulas e condições a seguir estipuladas e aceitas.
+
+    Primeira - O prazo do presente contrato é de {{TOTAL_DIAS}} diárias, a
+    contar do dia {{DATA_INICIO}}, terminando no dia {{DATA_FIM}}, data em que o
+    LOCATÁRIO se obriga a desocupar o imóvel, restituindo-o ao LOCADOR em
+    perfeito estado de conservação, conforme o recebeu.
+
+    Segunda - O aluguel da diária é de R$ {{VALOR_DIARIA}}, e o total no período
+    é de R$ {{VALOR_TOTAL}} ({{VALOR_EXTENSO}}) mais a taxa de limpeza (quando aplicável).
+    O pagamento deverá ocorrer conforme acordado entre as partes.
+
+    Terceira - A entrada no imóvel deverá ser realizada no dia {{DATA_INICIO}}
+    entre as 14:00 e 18:00, fora desse horário deverá ser combinado. E a saída
+    até as 12:00 do dia {{DATA_FIM}}.
+
+    Quarta - O LOCATÁRIO será responsável por ler as regras do condomínio
+    fixadas no imóvel e seguir as orientações para locação.
+
+    Quinta - É parte integrante do presente contrato o termo de vistoria,
+    assinado pelo LOCADOR e pelo LOCATÁRIO, com a descrição das reais
+    condições do imóvel e a relação dos bens existentes no mesmo.
+
+    Sexta - O locatário será responsável pelo ressarcimento de objetos
+    danificados durante sua estadia.
+
+    Sétima - Os documentos dos hóspedes deverão ser apresentados antes da
+    entrada no imóvel, não são permitidos a entrada de terceiros sem
+    autorização expressa do locador.
+
+    Oitava - A presente locação destina-se exclusivamente para o uso de
+    temporada do LOCATÁRIO e mais 02 pessoas.
+
+    Nona - Tudo o que for devido em razão deste contrato, será cobrado em
+    Processo Executivo ou em ação apropriada, no foro da situação do imóvel,
+    com renúncia de qualquer outro, por mais privilegiado que seja, correndo
+    por conta da parte vencida, além do principal e da multa estipulada na
+    Cláusula Décima, todas as despesas judiciais e extrajudiciais, mais 20%
+    de honorários advocatícios.
+
+    Décima - Fica estipulada a multa conforme regras do condomínio, na qual
+    incorrerá a parte que infringir qualquer uma das cláusulas deste contrato
+    ou do regimento interno do condomínio, ressalvada à parte inocente o
+    direito de poder considerar simultaneamente rescindida a locação
+    independentemente de qualquer outra formalidade judicial ou extrajudicial.
+
+    Décima Primeira - No caso da desistência por parte do locatário, o mesmo
+    deve informar 30 dias antes da entrada no imóvel, com multa rescisória de
+    15% do valor total do contrato. Caso o cancelamento ocorra com menos de
+    07 dias do início da estadia, a multa será de 35% do valor total.
+
+    Décima Segunda - O contrato poderá ser cancelado pelo locador caso ocorra
+    algum impedimento na estrutura do imóvel que não seja possível a
+    manutenção imediata ou acomodação dos hóspedes por motivo de força maior.
+    Nesse caso, todos os valores depositados serão devolvidos.
+
+    Décima Terceira - Todos os acordos, transações e novações referentes ao
+    presente Contrato só serão incorporados a ele quando realizados por escrito.
+
+    Décima Quarta - animais de estimação serão aceitos apenas os de pequeno
+    porte e com prévia autorização expressa do locador, e com acréscimo de
+    R$50,00 na taxa de limpeza.
+
+    Décima quinta - fica proibido o uso de ar-condicionado, seja ele portátil
+    ou similar.
+
+    Décima Sexta - como a taxa de limpeza é a reduzida, o locatário se
+    compromete a devolver o imóvel com lixeiras esvaziadas, louças lavadas e
+    guardadas, e móveis nos seus devidos lugares, ficando tudo limpo e
+    organizado.
+
+    Os depósitos poderão ser realizados via pix CPF: 04988673901 em favor de
+    Karin Cristina Escobar Yamashiro.
+
+    E, por estarem justas, contratadas, cientes e de acordo com todas as
+    cláusulas e condições do presente Contrato, as partes por si, seus
+    herdeiros e sucessores assinam este instrumento nas suas duas vias para
+    um só efeito, na presença das testemunhas abaixo.
+
+    {{DATA_ATUAL}}
+
+    _________________________
+    LOCADOR
+
+    _________________________
+    LOCATÁRIO ({{NOME_HOSPEDE}})
+    `;
+
+        let contrato = modelo
+            .replace(/\{\{NOME_HOSPEDE\}\}/g, reserva.hospede)
+            .replace(/\{\{NOME_IMOVEL\}\}/g, nomeImovel)
+            .replace(/\{\{ENDERECO_IMOVEL\}\}/g, enderecoImovel)
+            .replace(/\{\{DATA_INICIO\}\}/g, formatDate(reserva.dataInicio))
+            .replace(/\{\{DATA_FIM\}\}/g, formatDate(reserva.dataFim))
+            .replace(/\{\{TOTAL_DIAS\}\}/g, diffDays)
+            .replace(/\{\{VALOR_TOTAL\}\}/g, parseFloat(reserva.valorTotal).toFixed(2).replace('.', ','))
+            .replace(/\{\{VALOR_EXTENSO\}\}/g, numeroPorExtenso(reserva.valorTotal))
+            .replace(/\{\{VALOR_DIARIA\}\}/g, parseFloat(diaria).toFixed(2).replace('.', ','))
+            .replace(/\{\{PLATAFORMA\}\}/g, reserva.plataforma)
+            .replace(/\{\{DATA_ATUAL\}\}/g, new Date().toLocaleDateString('pt-BR'));
+
+        document.getElementById('contratoGerado').innerHTML = contrato;
+    }
+
+    function imprimirContrato() {
+        const conteudo = document.getElementById('contratoGerado').innerText;
+        if (!conteudo || conteudo.includes('Nenhum contrato gerado')) {
+            alert('Gere um contrato primeiro antes de imprimir.');
+            return;
+        }
+        window.print();
+    }
+
+    // ---------- CALENDÁRIO ----------
+    let calendarInstance = null;
+
+    function renderCalendario() {
+        const select = document.getElementById('calImovelSelect');
+        const selectedValue = select ? select.value : 'all';
+
+        if (calendarInstance) {
+            calendarInstance.destroy();
+            calendarInstance = null;
+        }
+
+        const calendarEl = document.getElementById('calendar');
+        if (!calendarEl) return;
+
+        let eventos = [];
+        if (selectedValue === 'all') {
+            reservasCache.forEach(r => {
+                const cor = getImovelCor(r.imovelId);
+                eventos.push({
+                    title: r.hospede + ' (' + getImovelNome(r.imovelId) + ')',
+                    start: r.dataInicio,
+                    end: r.dataFim,
+                    backgroundColor: cor,
+                    borderColor: cor,
+                    textColor: '#fff',
+                    extendedProps: { reservaId: r.id }
+                });
+            });
+        } else {
+            const imovelId = selectedValue;
+            const cor = getImovelCor(imovelId);
+            reservasCache.filter(r => r.imovelId === imovelId).forEach(r => {
+                eventos.push({
+                    title: r.hospede,
+                    start: r.dataInicio,
+                    end: r.dataFim,
+                    backgroundColor: cor,
+                    borderColor: cor,
+                    textColor: '#fff',
+                    extendedProps: { reservaId: r.id }
+                });
+            });
+        }
+
+        calendarInstance = new FullCalendar.Calendar(calendarEl, {
+            locale: 'pt-br',
+            initialView: 'dayGridMonth',
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay'
+            },
+            events: eventos,
+            eventClick: function(info) {
+                const reservaId = info.event.extendedProps.reservaId;
+                if (reservaId) {
+                    const reserva = reservasCache.find(r => r.id === reservaId);
+                    if (reserva) {
+                        alert(`Reserva de ${reserva.hospede}\nImóvel: ${getImovelNome(reserva.imovelId)}\nPeríodo: ${formatDate(reserva.dataInicio)} a ${formatDate(reserva.dataFim)}\nPlataforma: ${reserva.plataforma}\nValor: R$ ${parseFloat(reserva.valorTotal).toFixed(2)}`);
+                    }
+                }
+            },
+            eventDidMount: function(info) {
+                info.el.title = info.event.title;
+            }
+        });
+
+        calendarInstance.render();
+    }
+
+    // ---------- TABS ----------
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            this.classList.add('active');
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            const target = document.getElementById(this.dataset.tab);
+            target.classList.add('active');
+            if (this.dataset.tab === 'tab4') {
+                renderCalendario();
+            }
+        });
+    });
+
+    document.addEventListener('change', function(e) {
+        if (e.target && e.target.id === 'calImovelSelect') {
+            renderCalendario();
+        }
+    });
+
+    // ---------- INICIALIZAÇÃO ----------
+    window.addEventListener('load', async function() {
+        await renderTudo();
+        // Se a aba 4 estiver ativa, renderiza o calendário
+        if (document.getElementById('tab4').classList.contains('active')) {
+            renderCalendario();
+        }
+        console.log('✅ App compartilhado rodando com Supabase!');
+    });
+</script>
+</body>
+</html>
