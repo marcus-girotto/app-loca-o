@@ -12,7 +12,6 @@
     <!-- Supabase Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
-        /* Estilos (mantidos os mesmos, com alguns acréscimos) */
         * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; }
         body { background:#f0f4f8; padding:20px; }
         .container { max-width:1200px; margin:0 auto; background:#fff; padding:30px; border-radius:16px; box-shadow:0 10px 25px rgba(0,0,0,0.05); }
@@ -60,6 +59,7 @@
         .parcela-soma { font-weight:600; color:#2d3748; margin-top:8px; text-align:right; }
         .hidden { display:none; }
         .inline-flex { display:inline-flex; gap:10px; align-items:center; }
+        .dependentes { margin-top:10px; padding:10px; background:#edf2f7; border-radius:8px; }
     </style>
 </head>
 <body>
@@ -101,34 +101,48 @@
             </div>
             <div class="form-row">
                 <div class="form-group"><label>Plataforma</label>
-                    <select id="plataformaReserva"><option value="Particular">Particular</option><option value="Airbnb">Airbnb</option></select>
-                </div>
-                <div class="form-group">
-                    <label>Forma de Pagamento</label>
-                    <select id="formaPagamento">
-                        <option value="avista">À vista</option>
-                        <option value="parcelado">Parcelado</option>
+                    <select id="plataformaReserva">
+                        <option value="Particular">Particular</option>
+                        <option value="Airbnb">Airbnb</option>
                     </select>
                 </div>
-                <div class="form-group" id="grupoValorTotal">
-                    <label>Valor Total (R$)</label>
-                    <input type="number" id="valorTotal" placeholder="0" step="0.01">
+                <!-- Campos específicos para Particular -->
+                <div id="camposParticular" class="hidden">
+                    <div class="form-group"><label>Endereço do Hóspede</label><input type="text" id="enderecoHospede" placeholder="Rua, número, bairro"></div>
+                    <div class="form-group"><label>CPF</label><input type="text" id="cpfHospede" placeholder="000.000.000-00"></div>
+                    <div class="form-group"><label>RG</label><input type="text" id="rgHospede" placeholder="RG"></div>
                 </div>
             </div>
-
-            <!-- Área de parcelas (visível apenas se "Parcelado") -->
-            <div id="areaParcelas" class="hidden">
-                <div class="form-row" style="margin-top:10px;">
-                    <div class="form-group" style="flex:1;"><label>Data Vencimento</label><input type="date" id="parcelaData"></div>
-                    <div class="form-group" style="flex:1;"><label>Valor (R$)</label><input type="number" id="parcelaValor" step="0.01"></div>
-                    <div class="form-group" style="flex:0 0 auto; display:flex; align-items:flex-end;">
-                        <button class="btn btn-success btn-sm" id="btnAdicionarParcela">➕ Adicionar</button>
+            <!-- Área de pagamento (visível apenas para Particular) -->
+            <div id="areaPagamento" class="hidden">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Forma de Pagamento</label>
+                        <select id="formaPagamento">
+                            <option value="avista">À vista</option>
+                            <option value="parcelado">Parcelado</option>
+                        </select>
+                    </div>
+                    <div class="form-group" id="grupoValorTotal">
+                        <label>Valor Total (R$)</label>
+                        <input type="number" id="valorTotal" placeholder="0" step="0.01">
                     </div>
                 </div>
-                <div id="listaParcelasTemp" class="parcelas-list">
-                    <div class="vazio">Nenhuma parcela adicionada.</div>
+
+                <!-- Área de parcelas (visível apenas se "Parcelado") -->
+                <div id="areaParcelas" class="hidden">
+                    <div class="form-row" style="margin-top:10px;">
+                        <div class="form-group" style="flex:1;"><label>Data Vencimento</label><input type="date" id="parcelaData"></div>
+                        <div class="form-group" style="flex:1;"><label>Valor (R$)</label><input type="number" id="parcelaValor" step="0.01"></div>
+                        <div class="form-group" style="flex:0 0 auto; display:flex; align-items:flex-end;">
+                            <button class="btn btn-success btn-sm" id="btnAdicionarParcela">➕ Adicionar</button>
+                        </div>
+                    </div>
+                    <div id="listaParcelasTemp" class="parcelas-list">
+                        <div class="vazio">Nenhuma parcela adicionada.</div>
+                    </div>
+                    <div id="somaParcelas" class="parcela-soma">Total: R$ 0,00</div>
                 </div>
-                <div id="somaParcelas" class="parcela-soma">Total: R$ 0,00</div>
             </div>
 
             <button class="btn" id="btnCadastrarReserva" style="margin-top:15px;">Salvar Reserva</button>
@@ -142,7 +156,7 @@
     <div id="tab3" class="tab-content">
         <div class="card">
             <h3>📄 Gerar Contrato</h3>
-            <p style="margin-bottom:15px; color:#4a5568;">Selecione uma reserva e clique em "Gerar Contrato".</p>
+            <p style="margin-bottom:15px; color:#4a5568;">Selecione uma reserva <strong>Particular</strong> e clique em "Gerar Contrato".</p>
             <div class="form-row">
                 <div class="form-group" style="flex:3;"><label>Reserva</label><select id="selectContrato"></select></div>
                 <div class="form-group" style="flex:1; display:flex; align-items:flex-end;">
@@ -226,7 +240,6 @@
             }));
             const { error: errParcelas } = await supabaseClient.from('parcelas').insert(parcelasParaInserir);
             if (errParcelas) {
-                // Se falhar, podemos tentar excluir a reserva? Melhor lançar erro e avisar.
                 throw new Error('Erro ao inserir parcelas: ' + errParcelas.message);
             }
         }
@@ -234,7 +247,6 @@
     }
 
     async function excluirReservaDB(id) {
-        // O cascade já exclui as parcelas
         const { error } = await supabaseClient.from('reservas').delete().eq('id', id);
         if (error) throw error;
     }
@@ -242,9 +254,8 @@
     // ========== VARIÁVEIS GLOBAIS ==========
     let imoveisCache = [];
     let reservasCache = [];
-    let parcelasCache = {}; // chave: reserva_id, valor: array de parcelas
-
-    let parcelasTemp = []; // para o formulário de nova reserva
+    let parcelasCache = {};
+    let parcelasTemp = [];
 
     function gerarId() { return Date.now().toString(36) + Math.random().toString(36).substr(2,5); }
 
@@ -273,7 +284,6 @@
         try {
             imoveisCache = await getImoveis();
             reservasCache = await getReservas();
-            // Carregar parcelas para cada reserva
             for (let r of reservasCache) {
                 parcelasCache[r.id] = await getParcelas(r.id);
             }
@@ -318,15 +328,16 @@
             div.innerHTML = reservasCache.map(r => {
                 const parcelas = parcelasCache[r.id] || [];
                 const numParcelas = parcelas.length;
-                const infoPag = r.forma_pagamento === 'avista' ? 'À vista' : `${numParcelas}x parcelas`;
+                const infoPag = r.forma_pagamento === 'avista' ? 'À vista' : (numParcelas > 0 ? `${numParcelas}x parcelas` : 'Parcelado');
+                const plataformaBadge = r.plataforma === 'Airbnb' ? '🛏️ Airbnb' : '📝 Particular';
                 return `
                     <div class="list-item">
                         <div class="info">
                             <strong>${r.hospede}</strong>
                             <span>🏠 ${getImovelNome(r.imovelId)}</span>
                             <span>📅 ${formatDate(r.datainicio)} a ${formatDate(r.datafim)}</span>
-                            <span class="badge">${r.plataforma}</span>
-                            <span class="badge badge-green">${infoPag}</span>
+                            <span class="badge">${plataformaBadge}</span>
+                            ${r.plataforma === 'Particular' ? `<span class="badge badge-green">${infoPag}</span>` : ''}
                             <span>💰 ${formatCurrency(r.valor_total)}</span>
                         </div>
                         <button class="btn btn-danger" onclick="excluirReserva('${r.id}')">Excluir</button>
@@ -344,11 +355,13 @@
 
     function atualizarSelectContrato() {
         const sel = document.getElementById('selectContrato');
-        if (!reservasCache.length) {
-            sel.innerHTML = '<option value="">Nenhuma reserva</option>';
+        // Filtrar apenas reservas Particulares (pois Airbnb não gera contrato)
+        const particulares = reservasCache.filter(r => r.plataforma === 'Particular');
+        if (!particulares.length) {
+            sel.innerHTML = '<option value="">Nenhuma reserva particular</option>';
             return;
         }
-        sel.innerHTML = reservasCache.map(r =>
+        sel.innerHTML = particulares.map(r =>
             `<option value="${r.id}">${r.hospede} - ${getImovelNome(r.imovelId)} (${formatDate(r.datainicio)})</option>`
         ).join('');
     }
@@ -417,7 +430,6 @@
         }
         const soma = parcelasTemp.reduce((acc, p) => acc + p.valor, 0);
         document.getElementById('somaParcelas').textContent = `Total parcelas: ${formatCurrency(soma)}`;
-        // Atualiza o campo valorTotal com a soma
         document.getElementById('valorTotal').value = soma.toFixed(2);
     }
 
@@ -439,13 +451,31 @@
         atualizarListaParcelasTemp();
     });
 
-    // Mostrar/esconder área de parcelas conforme forma de pagamento
-    document.getElementById('formaPagamento').addEventListener('change', function() {
-        const area = document.getElementById('areaParcelas');
-        if (this.value === 'parcelado') {
-            area.classList.remove('hidden');
+    // Mostrar/esconder áreas conforme plataforma
+    function toggleCamposPorPlataforma() {
+        const plataforma = document.getElementById('plataformaReserva').value;
+        const isParticular = (plataforma === 'Particular');
+        document.getElementById('camposParticular').classList.toggle('hidden', !isParticular);
+        document.getElementById('areaPagamento').classList.toggle('hidden', !isParticular);
+        if (!isParticular) {
+            // Se for Airbnb, esconder parcelas e limpar
+            document.getElementById('areaParcelas').classList.add('hidden');
+            parcelasTemp = [];
+            atualizarListaParcelasTemp();
+            document.getElementById('formaPagamento').value = 'avista';
+            document.getElementById('valorTotal').value = '';
         } else {
-            area.classList.add('hidden');
+            // Se for Particular e forma de pagamento for parcelado, mostrar área de parcelas
+            const forma = document.getElementById('formaPagamento').value;
+            document.getElementById('areaParcelas').classList.toggle('hidden', forma !== 'parcelado');
+        }
+    }
+
+    document.getElementById('plataformaReserva').addEventListener('change', toggleCamposPorPlataforma);
+    document.getElementById('formaPagamento').addEventListener('change', function() {
+        const isParcelado = (this.value === 'parcelado');
+        document.getElementById('areaParcelas').classList.toggle('hidden', !isParcelado);
+        if (!isParcelado) {
             parcelasTemp = [];
             atualizarListaParcelasTemp();
         }
@@ -458,11 +488,33 @@
         const dataInicio = document.getElementById('dataInicio').value;
         const dataFim = document.getElementById('dataFim').value;
         const plataforma = document.getElementById('plataformaReserva').value;
-        const formaPagamento = document.getElementById('formaPagamento').value;
-        let valorTotal = parseFloat(document.getElementById('valorTotal').value);
 
-        if (!hospede || !imovelId || !dataInicio || !dataFim || isNaN(valorTotal) || valorTotal <= 0) {
-            showStatus('statusReserva', 'Preencha todos os campos corretamente.', 'error');
+        let enderecoHospede = '', cpfHospede = '', rgHospede = '';
+        let formaPagamento = 'avista';
+        let valorTotal = 0;
+
+        if (plataforma === 'Particular') {
+            enderecoHospede = document.getElementById('enderecoHospede').value.trim();
+            cpfHospede = document.getElementById('cpfHospede').value.trim();
+            rgHospede = document.getElementById('rgHospede').value.trim();
+            if (!enderecoHospede || !cpfHospede || !rgHospede) {
+                showStatus('statusReserva', 'Para reservas particulares, preencha endereço, CPF e RG do hóspede.', 'error');
+                return;
+            }
+            formaPagamento = document.getElementById('formaPagamento').value;
+            valorTotal = parseFloat(document.getElementById('valorTotal').value);
+            if (isNaN(valorTotal) || valorTotal <= 0) {
+                showStatus('statusReserva', 'Informe o valor total da reserva.', 'error');
+                return;
+            }
+        } else {
+            // Airbnb: valor total pode ser opcional ou estimado? Vamos permitir 0 ou deixar o usuário preencher.
+            valorTotal = parseFloat(document.getElementById('valorTotal').value) || 0;
+            formaPagamento = 'avista'; // não usado
+        }
+
+        if (!hospede || !imovelId || !dataInicio || !dataFim) {
+            showStatus('statusReserva', 'Preencha nome, imóvel e datas.', 'error');
             return;
         }
         if (new Date(dataInicio) >= new Date(dataFim)) {
@@ -471,7 +523,7 @@
         }
 
         let parcelasParaEnviar = [];
-        if (formaPagamento === 'parcelado') {
+        if (plataforma === 'Particular' && formaPagamento === 'parcelado') {
             if (parcelasTemp.length === 0) {
                 showStatus('statusReserva', 'Adicione pelo menos uma parcela.', 'error');
                 return;
@@ -497,7 +549,10 @@
                 datafim: dataFim,
                 plataforma,
                 forma_pagamento: formaPagamento,
-                valor_total: valorTotal
+                valor_total: valorTotal,
+                endereco_hospede: enderecoHospede,
+                cpf_hospede: cpfHospede,
+                rg_hospede: rgHospede
             };
             await inserirReservaComParcelas(reserva, parcelasParaEnviar);
             // Limpar formulário
@@ -505,10 +560,15 @@
             document.getElementById('dataInicio').value = '';
             document.getElementById('dataFim').value = '';
             document.getElementById('valorTotal').value = '';
+            document.getElementById('enderecoHospede').value = '';
+            document.getElementById('cpfHospede').value = '';
+            document.getElementById('rgHospede').value = '';
             parcelasTemp = [];
             atualizarListaParcelasTemp();
             document.getElementById('areaParcelas').classList.add('hidden');
             document.getElementById('formaPagamento').value = 'avista';
+            document.getElementById('plataformaReserva').value = 'Particular';
+            toggleCamposPorPlataforma();
             await renderTudo();
             showStatus('statusReserva', 'Reserva cadastrada com sucesso!', 'success');
         } catch(err) {
@@ -532,17 +592,20 @@
     document.getElementById('btnGerarContrato').addEventListener('click', async function() {
         const sel = document.getElementById('selectContrato');
         const reservaId = sel.value;
-        if (!reservaId) { alert('Selecione uma reserva.'); return; }
+        if (!reservaId) { alert('Selecione uma reserva particular.'); return; }
         const reserva = reservasCache.find(r => r.id === reservaId);
         if (!reserva) { alert('Reserva não encontrada.'); return; }
+        if (reserva.plataforma !== 'Particular') {
+            alert('Esta reserva é via Airbnb. O contrato não é gerado para reservas Airbnb.');
+            return;
+        }
+
         const imovel = imoveisCache.find(i => i.id === reserva.imovelId);
         const nomeImovel = imovel ? imovel.nome : 'IMÓVEL NÃO ENCONTRADO';
         const enderecoImovel = imovel ? imovel.endereco : 'ENDEREÇO NÃO ENCONTRADO';
         const diaria = imovel ? imovel.diaria : 0;
 
-        // Buscar parcelas (já estão em cache)
         let parcelas = parcelasCache[reservaId] || [];
-        // Se não tiver em cache (pode acontecer se a página foi recarregada), buscar
         if (parcelas.length === 0 && reserva.forma_pagamento === 'parcelado') {
             parcelas = await getParcelas(reservaId);
             parcelasCache[reservaId] = parcelas;
@@ -552,7 +615,6 @@
         const dtFim = new Date(reserva.datafim + 'T00:00:00');
         const diffDays = Math.ceil(Math.abs(dtFim - dtInicio) / (1000*60*60*24));
 
-        // Montar lista de parcelas no contrato
         let textoParcelas = '';
         if (reserva.forma_pagamento === 'avista') {
             textoParcelas = 'Pagamento à vista no valor total de R$ ' + parseFloat(reserva.valor_total).toFixed(2).replace('.', ',');
@@ -563,88 +625,51 @@
             });
         }
 
+        // Dados do hóspede
+        const enderecoHospede = reserva.endereco_hospede || 'Não informado';
+        const cpfHospede = reserva.cpf_hospede || 'Não informado';
+        const rgHospede = reserva.rg_hospede || 'Não informado';
+
         const modelo = `
     CONTRATO DE LOCAÇÃO POR TEMPORADA
 
-    Os signatários deste instrumento, devidamente qualificados, têm entre
-    si, justo e acertado o presente Contrato, que se regerá pela Lei
-    8.245/91 e pelas cláusulas e condições a seguir estipuladas e aceitas.
+    Locador: [NOME DO PROPRIETÁRIO]
+    CPF/CNPJ: [CPF DO PROPRIETÁRIO]
 
-    Primeira - O prazo do presente contrato é de {{TOTAL_DIAS}} diárias, a
-    contar do dia {{DATA_INICIO}}, terminando no dia {{DATA_FIM}}, data em que o
-    LOCATÁRIO se obriga a desocupar o imóvel, restituindo-o ao LOCADOR em
-    perfeito estado de conservação, conforme o recebeu.
+    Locatário: {{NOME_HOSPEDE}}
+    Endereço: {{ENDERECO_HOSPEDE}}
+    CPF: {{CPF_HOSPEDE}}
+    RG: {{RG_HOSPEDE}}
 
-    Segunda - O aluguel da diária é de R$ {{VALOR_DIARIA}}, e o total no período
-    é de R$ {{VALOR_TOTAL}} ({{VALOR_EXTENSO}}), com as seguintes condições de pagamento:
+    Cláusula Primeira - DO IMÓVEL
+    O locador cede ao locatário o imóvel denominado "{{NOME_IMOVEL}}", localizado em {{ENDERECO_IMOVEL}}, para fins de hospedagem temporária.
+
+    Cláusula Segunda - DO PERÍODO
+    A presente locação terá início no dia {{DATA_INICIO}} e término no dia {{DATA_FIM}}, totalizando {{TOTAL_DIAS}} diárias.
+
+    Cláusula Terceira - DO VALOR E CONDIÇÕES DE PAGAMENTO
+    O valor total da locação é de R$ {{VALOR_TOTAL}} ({{VALOR_EXTENSO}}), com as seguintes condições:
     {{CONDICOES_PAGAMENTO}}
 
-    Terceira - A entrada no imóvel deverá ser realizada no dia {{DATA_INICIO}}
-    entre as 14:00 e 18:00, fora desse horário deverá ser combinado. E a saída
-    até as 12:00 do dia {{DATA_FIM}}.
+    Cláusula Quarta - DA ENTRADA E SAÍDA
+    A entrada no imóvel deverá ser realizada no dia {{DATA_INICIO}} entre as 14:00 e 18:00, fora desse horário deverá ser combinado. A saída até as 12:00 do dia {{DATA_FIM}}.
 
-    Quarta - O LOCATÁRIO será responsável por ler as regras do condomínio
-    fixadas no imóvel e seguir as orientações para locação.
+    Cláusula Quinta - DAS OBRIGAÇÕES DO LOCATÁRIO
+    O locatário se compromete a devolver o imóvel nas mesmas condições em que o recebeu, respeitando as regras do condomínio e o horário de saída.
 
-    Quinta - É parte integrante do presente contrato o termo de vistoria,
-    assinado pelo LOCADOR e pelo LOCATÁRIO, com a descrição das reais
-    condições do imóvel e a relação dos bens existentes no mesmo.
+    Cláusula Sexta - DA RESPONSABILIDADE POR DANOS
+    O locatário será responsável pelo ressarcimento de objetos danificados durante sua estadia.
 
-    Sexta - O locatário será responsável pelo ressarcimento de objetos
-    danificados durante sua estadia.
+    Cláusula Sétima - DOS DOCUMENTOS
+    Os documentos dos hóspedes (RG e CPF) deverão ser apresentados antes da entrada no imóvel. Não são permitidos terceiros sem autorização expressa do locador.
 
-    Sétima - Os documentos dos hóspedes deverão ser apresentados antes da
-    entrada no imóvel, não são permitidos a entrada de terceiros sem
-    autorização expressa do locador.
+    Cláusula Oitava - DO CANCELAMENTO
+    No caso de desistência por parte do locatário, o mesmo deve informar 30 dias antes da entrada, com multa rescisória de 15% do valor total. Cancelamento com menos de 07 dias: multa de 35%.
 
-    Oitava - A presente locação destina-se exclusivamente para o uso de
-    temporada do LOCATÁRIO e mais 02 pessoas.
+    Cláusula Nona - DO FORO
+    Fica eleito o foro da situação do imóvel para dirimir quaisquer dúvidas oriundas deste contrato.
 
-    Nona - Tudo o que for devido em razão deste contrato, será cobrado em
-    Processo Executivo ou em ação apropriada, no foro da situação do imóvel,
-    com renúncia de qualquer outro, por mais privilegiado que seja, correndo
-    por conta da parte vencida, além do principal e da multa estipulada na
-    Cláusula Décima, todas as despesas judiciais e extrajudiciais, mais 20%
-    de honorários advocatícios.
-
-    Décima - Fica estipulada a multa conforme regras do condomínio, na qual
-    incorrerá a parte que infringir qualquer uma das cláusulas deste contrato
-    ou do regimento interno do condomínio, ressalvada à parte inocente o
-    direito de poder considerar simultaneamente rescindida a locação
-    independentemente de qualquer outra formalidade judicial ou extrajudicial.
-
-    Décima Primeira - No caso da desistência por parte do locatário, o mesmo
-    deve informar 30 dias antes da entrada no imóvel, com multa rescisória de
-    15% do valor total do contrato. Caso o cancelamento ocorra com menos de
-    07 dias do início da estadia, a multa será de 35% do valor total.
-
-    Décima Segunda - O contrato poderá ser cancelado pelo locador caso ocorra
-    algum impedimento na estrutura do imóvel que não seja possível a
-    manutenção imediata ou acomodação dos hóspedes por motivo de força maior.
-    Nesse caso, todos os valores depositados serão devolvidos.
-
-    Décima Terceira - Todos os acordos, transações e novações referentes ao
-    presente Contrato só serão incorporados a ele quando realizados por escrito.
-
-    Décima Quarta - animais de estimação serão aceitos apenas os de pequeno
-    porte e com prévia autorização expressa do locador, e com acréscimo de
-    R$50,00 na taxa de limpeza.
-
-    Décima quinta - fica proibido o uso de ar-condicionado, seja ele portátil
-    ou similar.
-
-    Décima Sexta - como a taxa de limpeza é a reduzida, o locatário se
-    compromete a devolver o imóvel com lixeiras esvaziadas, louças lavadas e
-    guardadas, e móveis nos seus devidos lugares, ficando tudo limpo e
-    organizado.
-
-    Os depósitos poderão ser realizados via pix CPF: 04988673901 em favor de
-    Karin Cristina Escobar Yamashiro.
-
-    E, por estarem justas, contratadas, cientes e de acordo com todas as
-    cláusulas e condições do presente Contrato, as partes por si, seus
-    herdeiros e sucessores assinam este instrumento nas suas duas vias para
-    um só efeito, na presença das testemunhas abaixo.
+    E por estarem de acordo, assinam o presente contrato em duas vias.
 
     {{DATA_ATUAL}}
 
@@ -657,6 +682,9 @@
 
         let contrato = modelo
             .replace(/\{\{NOME_HOSPEDE\}\}/g, reserva.hospede)
+            .replace(/\{\{ENDERECO_HOSPEDE\}\}/g, enderecoHospede)
+            .replace(/\{\{CPF_HOSPEDE\}\}/g, cpfHospede)
+            .replace(/\{\{RG_HOSPEDE\}\}/g, rgHospede)
             .replace(/\{\{NOME_IMOVEL\}\}/g, nomeImovel)
             .replace(/\{\{ENDERECO_IMOVEL\}\}/g, enderecoImovel)
             .replace(/\{\{DATA_INICIO\}\}/g, formatDate(reserva.datainicio))
@@ -664,7 +692,6 @@
             .replace(/\{\{TOTAL_DIAS\}\}/g, diffDays)
             .replace(/\{\{VALOR_TOTAL\}\}/g, parseFloat(reserva.valor_total).toFixed(2).replace('.', ','))
             .replace(/\{\{VALOR_EXTENSO\}\}/g, parseFloat(reserva.valor_total).toFixed(2).replace('.', ',') + ' (valor em reais)')
-            .replace(/\{\{VALOR_DIARIA\}\}/g, parseFloat(diaria).toFixed(2).replace('.', ','))
             .replace(/\{\{CONDICOES_PAGAMENTO\}\}/g, textoParcelas)
             .replace(/\{\{DATA_ATUAL\}\}/g, new Date().toLocaleDateString('pt-BR'));
 
@@ -735,8 +762,8 @@
                     const r = reservasCache.find(r => r.id === reservaId);
                     if (r) {
                         const parcelas = parcelasCache[r.id] || [];
-                        const infoPag = r.forma_pagamento === 'avista' ? 'À vista' : `${parcelas.length}x parcelas`;
-                        alert(`Reserva de ${r.hospede}\nImóvel: ${getImovelNome(r.imovelId)}\nPeríodo: ${formatDate(r.datainicio)} a ${formatDate(r.datafim)}\nPlataforma: ${r.plataforma}\nValor: ${formatCurrency(r.valor_total)}\nPagamento: ${infoPag}`);
+                        const infoPag = r.forma_pagamento === 'avista' ? 'À vista' : (parcelas.length > 0 ? `${parcelas.length}x parcelas` : 'Parcelado');
+                        alert(`Reserva de ${r.hospede}\nImóvel: ${getImovelNome(r.imovelId)}\nPeríodo: ${formatDate(r.datainicio)} a ${formatDate(r.datafim)}\nPlataforma: ${r.plataforma}\nValor: ${formatCurrency(r.valor_total)}${r.plataforma === 'Particular' ? '\nPagamento: ' + infoPag : ''}`);
                     }
                 }
             }
@@ -761,6 +788,8 @@
     window.addEventListener('load', async function() {
         await renderTudo();
         if (document.getElementById('tab4').classList.contains('active')) renderCalendario();
+        // Inicializar campos (ocultar áreas específicas)
+        toggleCamposPorPlataforma();
         console.log('✅ App com parcelas pronto!');
     });
 </script>
