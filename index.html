@@ -58,13 +58,35 @@
         .parcela-item:last-child { border-bottom:none; }
         .parcela-soma { font-weight:600; color:#2d3748; margin-top:8px; text-align:right; }
         .hidden { display:none; }
-        .inline-flex { display:inline-flex; gap:10px; align-items:center; }
-        .campo-destacado { border-left: 3px solid #4299e1; padding-left: 10px; }
     </style>
 </head>
 <body>
 <div class="container">
     <h1>🏠 App Locação com Diária na Reserva</h1>
+
+    <!-- ========== PAINEL DE PREVISÃO DE GANHOS ========== -->
+    <div id="painelGanhos" style="margin-bottom:30px;">
+        <div style="display:flex; flex-wrap:wrap; gap:15px; margin-bottom:20px;">
+            <div style="flex:1; min-width:200px; background:#ebf8ff; padding:18px; border-radius:12px; border-left:4px solid #4299e1;">
+                <div style="font-size:13px; font-weight:600; color:#2b6cb0; margin-bottom:6px;">📅 MÊS ATUAL</div>
+                <div id="ganhoMesAtual" style="font-size:24px; font-weight:700; color:#1a202c;">R$ 0,00</div>
+            </div>
+            <div style="flex:1; min-width:200px; background:#f0fff4; padding:18px; border-radius:12px; border-left:4px solid #48bb78;">
+                <div style="font-size:13px; font-weight:600; color:#276749; margin-bottom:6px;">📆 PRÓXIMO MÊS</div>
+                <div id="ganhoProximoMes" style="font-size:24px; font-weight:700; color:#1a202c;">R$ 0,00</div>
+            </div>
+            <div style="flex:1; min-width:200px; background:#faf5ff; padding:18px; border-radius:12px; border-left:4px solid #9f7aea;">
+                <div style="font-size:13px; font-weight:600; color:#553c9a; margin-bottom:6px;">🗓️ ANO ATUAL</div>
+                <div id="ganhoAnoAtual" style="font-size:24px; font-weight:700; color:#1a202c;">R$ 0,00</div>
+            </div>
+        </div>
+        <div style="background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:20px;">
+            <div style="font-size:14px; font-weight:600; color:#4a5568; margin-bottom:15px;">📈 Previsão mês a mês (ano atual)</div>
+            <div id="graficoMensal" style="display:flex; align-items:flex-end; gap:8px; height:180px; padding-top:10px;"></div>
+            <div id="graficoLegenda" style="display:flex; gap:8px; margin-top:8px; font-size:11px; color:#718096;"></div>
+        </div>
+    </div>
+    <!-- ========== FIM DO PAINEL ========== -->
 
     <div class="tabs">
         <button class="tab-btn active" data-tab="tab1">📋 Imóveis</button>
@@ -73,7 +95,7 @@
         <button class="tab-btn" data-tab="tab4">📆 Calendário</button>
     </div>
 
-    <!-- TAB 1: IMÓVEIS (sem diária) -->
+    <!-- TAB 1: IMÓVEIS -->
     <div id="tab1" class="tab-content active">
         <div class="card">
             <h3>➕ Cadastrar Imóvel</h3>
@@ -88,11 +110,10 @@
         <div><h3>📌 Imóveis</h3><div id="listaImoveis"><div class="loading">Carregando...</div></div></div>
     </div>
 
-    <!-- TAB 2: RESERVAS (com diária) -->
+    <!-- TAB 2: RESERVAS -->
     <div id="tab2" class="tab-content">
         <div class="card">
             <h3>➕ Nova Reserva</h3>
-            <!-- 1º: Nome do hóspede e Forma de pagamento -->
             <div class="form-row">
                 <div class="form-group"><label>Hóspede (nome completo)</label><input type="text" id="nomeHospede" placeholder="Nome completo"></div>
                 <div class="form-group"><label>Forma de Pagamento</label>
@@ -102,13 +123,11 @@
                     </select>
                 </div>
             </div>
-            <!-- 2º: Imóvel e datas -->
             <div class="form-row">
                 <div class="form-group"><label>Imóvel</label><select id="imovelReserva"></select></div>
                 <div class="form-group"><label>Data Início</label><input type="date" id="dataInicio" onchange="calcularValorTotal()"></div>
                 <div class="form-group"><label>Data Fim</label><input type="date" id="dataFim" onchange="calcularValorTotal()"></div>
             </div>
-            <!-- 3º: Plataforma e valores (diária e total) -->
             <div class="form-row">
                 <div class="form-group"><label>Plataforma</label>
                     <select id="plataformaReserva">
@@ -124,7 +143,6 @@
                 </div>
             </div>
 
-            <!-- Campos extras para locação PARTICULAR -->
             <div id="camposParticular" class="hidden">
                 <div class="form-row">
                     <div class="form-group"><label>Endereço do hóspede</label><input type="text" id="enderecoHospede" placeholder="Rua, número, bairro, cidade"></div>
@@ -133,7 +151,6 @@
                 </div>
             </div>
 
-            <!-- Área de parcelas -->
             <div id="areaParcelas" class="hidden">
                 <div class="form-row" style="margin-top:10px;">
                     <div class="form-group" style="flex:1;"><label>Data Vencimento</label><input type="date" id="parcelaData"></div>
@@ -279,7 +296,6 @@
         return 'R$ ' + parseFloat(v).toFixed(2).replace('.', ',');
     }
 
-    // Cálculo automático do valor total (diária × número de dias)
     function calcularValorTotal() {
         const diaria = parseFloat(document.getElementById('valorDiaria').value);
         const inicio = document.getElementById('dataInicio').value;
@@ -294,8 +310,97 @@
                 return;
             }
         }
-        // Se não der para calcular, deixa o campo em branco
         document.getElementById('valorTotal').value = '';
+    }
+
+    // ========== PREVISÃO DE GANHOS ==========
+    function calcularPrevisaoGanhos() {
+        const hoje = new Date();
+        const anoAtual = hoje.getFullYear();
+        const mesAtual = hoje.getMonth();
+        const proximoMes = mesAtual === 11 ? 0 : mesAtual + 1;
+        const anoProximoMes = mesAtual === 11 ? anoAtual + 1 : anoAtual;
+
+        const ganhosPorMes = Array(12).fill(0);
+
+        reservasCache.forEach(reserva => {
+            const parcelas = parcelasCache[reserva.id] || [];
+            if (reserva.forma_pagamento === 'avista') {
+                const dtInicio = new Date(reserva.datainicio + 'T00:00:00');
+                if (dtInicio.getFullYear() === anoAtual) {
+                    ganhosPorMes[dtInicio.getMonth()] += parseFloat(reserva.valor_total);
+                }
+            } else {
+                parcelas.forEach(p => {
+                    const dtVenc = new Date(p.data_vencimento + 'T00:00:00');
+                    if (dtVenc.getFullYear() === anoAtual) {
+                        ganhosPorMes[dtVenc.getMonth()] += parseFloat(p.valor);
+                    }
+                });
+            }
+        });
+
+        const ganhoMesAtual = ganhosPorMes[mesAtual];
+        document.getElementById('ganhoMesAtual').textContent = formatCurrency(ganhoMesAtual);
+
+        let ganhoProximoMes = 0;
+        if (anoProximoMes === anoAtual) {
+            ganhoProximoMes = ganhosPorMes[proximoMes];
+        }
+        document.getElementById('ganhoProximoMes').textContent = formatCurrency(ganhoProximoMes);
+
+        const ganhoAnoAtual = ganhosPorMes.reduce((acc, v) => acc + v, 0);
+        document.getElementById('ganhoAnoAtual').textContent = formatCurrency(ganhoAnoAtual);
+
+        renderGraficoMensal(ganhosPorMes, mesAtual);
+    }
+
+    function renderGraficoMensal(ganhos, mesAtual) {
+        const container = document.getElementById('graficoMensal');
+        const legenda = document.getElementById('graficoLegenda');
+        const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+        const maxValor = Math.max(...ganhos, 1);
+
+        container.innerHTML = '';
+        legenda.innerHTML = '';
+
+        ganhos.forEach((valor, idx) => {
+            const altura = (valor / maxValor) * 100;
+            const isMesAtual = idx === mesAtual;
+
+            const barra = document.createElement('div');
+            barra.style.flex = '1';
+            barra.style.display = 'flex';
+            barra.style.flexDirection = 'column';
+            barra.style.alignItems = 'center';
+            barra.style.justifyContent = 'flex-end';
+            barra.style.height = '100%';
+
+            const valorTexto = document.createElement('div');
+            valorTexto.textContent = valor > 0 ? formatCurrency(valor).replace('R$ ', '') : '';
+            valorTexto.style.fontSize = '9px';
+            valorTexto.style.color = '#4a5568';
+            valorTexto.style.marginBottom = '2px';
+
+            const barraInterna = document.createElement('div');
+            barraInterna.style.width = '100%';
+            barraInterna.style.height = Math.max(altura, 2) + '%';
+            barraInterna.style.background = isMesAtual ? '#4299e1' : '#bee3f8';
+            barraInterna.style.borderRadius = '4px 4px 0 0';
+            barraInterna.style.transition = 'height 0.3s';
+
+            barra.appendChild(valorTexto);
+            barra.appendChild(barraInterna);
+            container.appendChild(barra);
+
+            const legendaItem = document.createElement('div');
+            legendaItem.textContent = meses[idx];
+            legendaItem.style.flex = '1';
+            legendaItem.style.textAlign = 'center';
+            legendaItem.style.fontWeight = isMesAtual ? '700' : '400';
+            legendaItem.style.color = isMesAtual ? '#2b6cb0' : '#718096';
+            legenda.appendChild(legendaItem);
+        });
     }
 
     // ========== RENDERIZAÇÃO ==========
@@ -318,6 +423,7 @@
         atualizarSelectContrato();
         atualizarSelectCalendario();
         renderCalendario();
+        calcularPrevisaoGanhos(); // <-- ATUALIZA O PAINEL A CADA MUDANÇA
     }
 
     function renderImoveis() {
@@ -450,7 +556,6 @@
         }
         const soma = parcelasTemp.reduce((acc, p) => acc + p.valor, 0);
         document.getElementById('somaParcelas').textContent = `Total parcelas: ${formatCurrency(soma)}`;
-        // Atualiza o campo valorTotal com a soma (se parcelado)
         if (document.getElementById('formaPagamento').value === 'parcelado') {
             document.getElementById('valorTotal').value = soma.toFixed(2);
         }
@@ -562,7 +667,6 @@
                 rg_hospede: rgHospede
             };
             await inserirReservaComParcelas(reserva, parcelasParaEnviar);
-            // Limpar formulário
             document.getElementById('nomeHospede').value = '';
             document.getElementById('dataInicio').value = '';
             document.getElementById('dataFim').value = '';
@@ -834,9 +938,19 @@
 
     // ========== INICIALIZAR ==========
     window.addEventListener('load', async function() {
+        // Força a exibição dos campos extras conforme a plataforma inicial
+        const plataformaSelect = document.getElementById('plataformaReserva');
+        const camposParticular = document.getElementById('camposParticular');
+        if (plataformaSelect.value === 'Particular') {
+            camposParticular.classList.remove('hidden');
+        } else {
+            camposParticular.classList.add('hidden');
+        }
+
         await renderTudo();
+        // A chamada a calcularPrevisaoGanhos() já está dentro de renderTudo()
         if (document.getElementById('tab4').classList.contains('active')) renderCalendario();
-        console.log('✅ App com diária na reserva pronto!');
+        console.log('✅ App com diária na reserva e painel de ganhos pronto!');
     });
 </script>
 </body>
