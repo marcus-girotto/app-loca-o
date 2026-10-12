@@ -4,12 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>App Locação com Diária na Reserva</title>
-    <!-- FullCalendar CDN -->
     <link href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/moment.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/pt-br.js"></script>
-    <!-- Supabase Client -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <style>
         * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif; }
@@ -36,11 +34,16 @@
         .btn-danger:hover { background:#f56565; }
         .btn-success { background:#48bb78; }
         .btn-success:hover { background:#38a169; }
+        .btn-warning { background:#ed8936; }
+        .btn-warning:hover { background:#dd6b20; }
+        .btn-secondary { background:#a0aec0; }
+        .btn-secondary:hover { background:#718096; }
         .btn-sm { padding:6px 14px; font-size:12px; }
-        .list-item { background:white; padding:14px 18px; border-radius:10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; border:1px solid #e2e8f0; }
-        .list-item .info { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:baseline; }
+        .list-item { background:white; padding:14px 18px; border-radius:10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; border:1px solid #e2e8f0; gap:10px; }
+        .list-item .info { display:flex; flex-wrap:wrap; gap:10px 20px; align-items:baseline; flex:1; }
         .list-item .badge { background:#bee3f8; color:#2b6cb0; padding:2px 12px; border-radius:20px; font-size:12px; font-weight:600; }
         .list-item .badge-green { background:#c6f6d5; color:#22543d; }
+        .list-item .acoes { display:flex; gap:8px; }
         .contrato-box { background:#fff; border:2px dashed #2b6cb0; padding:30px; border-radius:12px; margin-top:20px; white-space:pre-wrap; font-family:'Times New Roman',serif; font-size:15px; line-height:1.8; color:#1a202c; }
         .vazio { color:#a0aec0; font-style:italic; padding:10px 0; }
         .footer-msg { margin-top:30px; padding:15px; background:#ebf8ff; border-radius:10px; color:#2b6cb0; font-size:14px; border-left:4px solid #4299e1; }
@@ -58,13 +61,14 @@
         .parcela-item:last-child { border-bottom:none; }
         .parcela-soma { font-weight:600; color:#2d3748; margin-top:8px; text-align:right; }
         .hidden { display:none; }
+        .editando { background:#fefcbf !important; border-left:4px solid #d69e2e !important; }
     </style>
 </head>
 <body>
 <div class="container">
     <h1>🏠 App Locação com Diária na Reserva</h1>
 
-    <!-- ========== PAINEL DE PREVISÃO DE GANHOS ========== -->
+    <!-- PAINEL DE PREVISÃO DE GANHOS -->
     <div id="painelGanhos" style="margin-bottom:30px;">
         <div style="display:flex; flex-wrap:wrap; gap:15px; margin-bottom:20px;">
             <div style="flex:1; min-width:200px; background:#ebf8ff; padding:18px; border-radius:12px; border-left:4px solid #4299e1;">
@@ -86,7 +90,6 @@
             <div id="graficoLegenda" style="display:flex; gap:8px; margin-top:8px; font-size:11px; color:#718096;"></div>
         </div>
     </div>
-    <!-- ========== FIM DO PAINEL ========== -->
 
     <div class="tabs">
         <button class="tab-btn active" data-tab="tab1">📋 Imóveis</button>
@@ -97,14 +100,15 @@
 
     <!-- TAB 1: IMÓVEIS -->
     <div id="tab1" class="tab-content active">
-        <div class="card">
-            <h3>➕ Cadastrar Imóvel</h3>
+        <div class="card" id="cardImovel">
+            <h3 id="tituloCardImovel">➕ Cadastrar Imóvel</h3>
             <div class="form-row">
                 <div class="form-group"><label>Nome</label><input type="text" id="nomeImovel" placeholder="Ex: Cobertura"></div>
                 <div class="form-group"><label>Endereço</label><input type="text" id="enderecoImovel" placeholder="Rua, número"></div>
                 <div class="form-group"><label>Cor no calendário</label><input type="color" id="corImovel" value="#4299e1"></div>
             </div>
             <button class="btn" id="btnCadastrarImovel">Salvar Imóvel</button>
+            <button class="btn btn-secondary hidden" id="btnCancelarEdicaoImovel" style="margin-left:8px;">Cancelar</button>
             <div id="statusImovel" class="status-msg"></div>
         </div>
         <div><h3>📌 Imóveis</h3><div id="listaImoveis"><div class="loading">Carregando...</div></div></div>
@@ -112,8 +116,8 @@
 
     <!-- TAB 2: RESERVAS -->
     <div id="tab2" class="tab-content">
-        <div class="card">
-            <h3>➕ Nova Reserva</h3>
+        <div class="card" id="cardReserva">
+            <h3 id="tituloCardReserva">➕ Nova Reserva</h3>
             <div class="form-row">
                 <div class="form-group"><label>Hóspede (nome completo)</label><input type="text" id="nomeHospede" placeholder="Nome completo"></div>
                 <div class="form-group"><label>Forma de Pagamento</label>
@@ -166,6 +170,7 @@
             </div>
 
             <button class="btn" id="btnCadastrarReserva" style="margin-top:15px;">Salvar Reserva</button>
+            <button class="btn btn-secondary hidden" id="btnCancelarEdicaoReserva" style="margin-top:15px; margin-left:8px;">Cancelar</button>
             <div id="statusReserva" class="status-msg"></div>
         </div>
 
@@ -201,11 +206,11 @@
         </div>
     </div>
 
-    <div class="footer-msg">💡 <strong>Dados na nuvem (Supabase)</strong> – sincronizados entre dispositivos. Valor da diária definido na reserva.</div>
+    <div class="footer-msg">💡 <strong>Dados na nuvem (Supabase)</strong> – sincronizados entre dispositivos. Edite imóveis e reservas diretamente!</div>
 </div>
 
 <script>
-    console.log('🚀 Inicializando app com diária na reserva...');
+    console.log('🚀 Inicializando app...');
 
     // ========== CONFIGURAÇÃO SUPABASE ==========
     const SUPABASE_URL = 'https://dyycjakgwedwemudhjac.supabase.co';
@@ -220,30 +225,30 @@
         if (error) { console.error('Erro getImoveis:', error); return []; }
         return data || [];
     }
-
     async function getReservas() {
         const { data, error } = await supabaseClient.from('reservas').select('*').order('datainicio');
         if (error) { console.error('Erro getReservas:', error); return []; }
         return data || [];
     }
-
     async function getParcelas(reservaId) {
         const { data, error } = await supabaseClient.from('parcelas').select('*').eq('reserva_id', reservaId).order('data_vencimento');
         if (error) { console.error('Erro getParcelas:', error); return []; }
         return data || [];
     }
-
     async function inserirImovel(imovel) {
         const { data, error } = await supabaseClient.from('imoveis').insert([imovel]).select();
         if (error) throw error;
         return data[0];
     }
-
+    async function atualizarImovel(imovel) {
+        const { data, error } = await supabaseClient.from('imoveis').update(imovel).eq('id', imovel.id).select();
+        if (error) throw error;
+        return data[0];
+    }
     async function excluirImovelDB(id) {
         const { error } = await supabaseClient.from('imoveis').delete().eq('id', id);
         if (error) throw error;
     }
-
     async function inserirReservaComParcelas(reserva, parcelas) {
         const { data: reservaData, error: errReserva } = await supabaseClient.from('reservas').insert([reserva]).select();
         if (errReserva) throw new Error('Erro ao inserir reserva: ' + errReserva.message);
@@ -256,13 +261,30 @@
                 valor: p.valor
             }));
             const { error: errParcelas } = await supabaseClient.from('parcelas').insert(parcelasParaInserir);
-            if (errParcelas) {
-                throw new Error('Erro ao inserir parcelas: ' + errParcelas.message);
-            }
+            if (errParcelas) throw new Error('Erro ao inserir parcelas: ' + errParcelas.message);
         }
         return reservaInserida;
     }
-
+    async function atualizarReservaComParcelas(reserva, parcelas) {
+        // 1. Atualiza reserva
+        const { data: reservaData, error: errReserva } = await supabaseClient.from('reservas').update(reserva).eq('id', reserva.id).select();
+        if (errReserva) throw new Error('Erro ao atualizar reserva: ' + errReserva.message);
+        // 2. Apaga parcelas antigas
+        const { error: errDel } = await supabaseClient.from('parcelas').delete().eq('reserva_id', reserva.id);
+        if (errDel) throw new Error('Erro ao apagar parcelas antigas: ' + errDel.message);
+        // 3. Insere novas parcelas
+        if (parcelas && parcelas.length > 0) {
+            const parcelasParaInserir = parcelas.map(p => ({
+                id: p.id || gerarId(),
+                reserva_id: reserva.id,
+                data_vencimento: p.data_vencimento,
+                valor: p.valor
+            }));
+            const { error: errParcelas } = await supabaseClient.from('parcelas').insert(parcelasParaInserir);
+            if (errParcelas) throw new Error('Erro ao inserir parcelas: ' + errParcelas.message);
+        }
+        return reservaData[0];
+    }
     async function excluirReservaDB(id) {
         const { error } = await supabaseClient.from('reservas').delete().eq('id', id);
         if (error) throw error;
@@ -273,6 +295,8 @@
     let reservasCache = [];
     let parcelasCache = {};
     let parcelasTemp = [];
+    let editandoImovelId = null;
+    let editandoReservaId = null;
 
     function gerarId() { return Date.now().toString(36) + Math.random().toString(36).substr(2,5); }
 
@@ -286,14 +310,23 @@
         const found = imoveisCache.find(i => i.id === id);
         return found ? found.nome : 'Imóvel removido';
     }
-
     function getImovelCor(id) {
         const found = imoveisCache.find(i => i.id === id);
         return found && found.cor ? found.cor : '#4299e1';
     }
-
     function formatCurrency(v) {
         return 'R$ ' + parseFloat(v).toFixed(2).replace('.', ',');
+    }
+
+    // Adiciona 1 dia a uma data (para o calendário incluir o dia de saída)
+    function addOneDay(dateStr) {
+        if (!dateStr) return dateStr;
+        const d = new Date(dateStr + 'T00:00:00');
+        d.setDate(d.getDate() + 1);
+        const ano = d.getFullYear();
+        const mes = String(d.getMonth() + 1).padStart(2, '0');
+        const dia = String(d.getDate()).padStart(2, '0');
+        return `${ano}-${mes}-${dia}`;
     }
 
     function calcularValorTotal() {
@@ -320,7 +353,6 @@
         const mesAtual = hoje.getMonth();
         const proximoMes = mesAtual === 11 ? 0 : mesAtual + 1;
         const anoProximoMes = mesAtual === 11 ? anoAtual + 1 : anoAtual;
-
         const ganhosPorMes = Array(12).fill(0);
 
         reservasCache.forEach(reserva => {
@@ -340,62 +372,36 @@
             }
         });
 
-        const ganhoMesAtual = ganhosPorMes[mesAtual];
-        document.getElementById('ganhoMesAtual').textContent = formatCurrency(ganhoMesAtual);
-
-        let ganhoProximoMes = 0;
-        if (anoProximoMes === anoAtual) {
-            ganhoProximoMes = ganhosPorMes[proximoMes];
-        }
-        document.getElementById('ganhoProximoMes').textContent = formatCurrency(ganhoProximoMes);
-
-        const ganhoAnoAtual = ganhosPorMes.reduce((acc, v) => acc + v, 0);
-        document.getElementById('ganhoAnoAtual').textContent = formatCurrency(ganhoAnoAtual);
-
+        document.getElementById('ganhoMesAtual').textContent = formatCurrency(ganhosPorMes[mesAtual]);
+        document.getElementById('ganhoProximoMes').textContent = formatCurrency(anoProximoMes === anoAtual ? ganhosPorMes[proximoMes] : 0);
+        document.getElementById('ganhoAnoAtual').textContent = formatCurrency(ganhosPorMes.reduce((a,v) => a+v, 0));
         renderGraficoMensal(ganhosPorMes, mesAtual);
     }
 
     function renderGraficoMensal(ganhos, mesAtual) {
         const container = document.getElementById('graficoMensal');
         const legenda = document.getElementById('graficoLegenda');
-        const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+        const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
         const maxValor = Math.max(...ganhos, 1);
-
-        container.innerHTML = '';
-        legenda.innerHTML = '';
-
+        container.innerHTML = ''; legenda.innerHTML = '';
         ganhos.forEach((valor, idx) => {
             const altura = (valor / maxValor) * 100;
             const isMesAtual = idx === mesAtual;
-
             const barra = document.createElement('div');
-            barra.style.flex = '1';
-            barra.style.display = 'flex';
-            barra.style.flexDirection = 'column';
-            barra.style.alignItems = 'center';
-            barra.style.justifyContent = 'flex-end';
-            barra.style.height = '100%';
-
+            barra.style.flex = '1'; barra.style.display = 'flex';
+            barra.style.flexDirection = 'column'; barra.style.alignItems = 'center';
+            barra.style.justifyContent = 'flex-end'; barra.style.height = '100%';
             const valorTexto = document.createElement('div');
             valorTexto.textContent = valor > 0 ? formatCurrency(valor).replace('R$ ', '') : '';
-            valorTexto.style.fontSize = '9px';
-            valorTexto.style.color = '#4a5568';
-            valorTexto.style.marginBottom = '2px';
-
+            valorTexto.style.fontSize = '9px'; valorTexto.style.color = '#4a5568'; valorTexto.style.marginBottom = '2px';
             const barraInterna = document.createElement('div');
             barraInterna.style.width = '100%';
             barraInterna.style.height = Math.max(altura, 2) + '%';
             barraInterna.style.background = isMesAtual ? '#4299e1' : '#bee3f8';
             barraInterna.style.borderRadius = '4px 4px 0 0';
-            barraInterna.style.transition = 'height 0.3s';
-
-            barra.appendChild(valorTexto);
-            barra.appendChild(barraInterna);
-            container.appendChild(barra);
-
+            barra.appendChild(valorTexto); barra.appendChild(barraInterna); container.appendChild(barra);
             const legendaItem = document.createElement('div');
-            legendaItem.textContent = meses[idx];
-            legendaItem.style.flex = '1';
+            legendaItem.textContent = meses[idx]; legendaItem.style.flex = '1';
             legendaItem.style.textAlign = 'center';
             legendaItem.style.fontWeight = isMesAtual ? '700' : '400';
             legendaItem.style.color = isMesAtual ? '#2b6cb0' : '#718096';
@@ -414,7 +420,7 @@
             console.log(`📦 ${imoveisCache.length} imóveis, ${reservasCache.length} reservas carregados.`);
         } catch(e) {
             console.error('Erro ao carregar dados:', e);
-            showStatus('statusImovel', 'Erro ao conectar ao Supabase. Verifique o console.', 'error');
+            showStatus('statusImovel', 'Erro ao conectar ao Supabase.', 'error');
             return;
         }
         renderImoveis();
@@ -423,7 +429,7 @@
         atualizarSelectContrato();
         atualizarSelectCalendario();
         renderCalendario();
-        calcularPrevisaoGanhos(); // <-- ATUALIZA O PAINEL A CADA MUDANÇA
+        calcularPrevisaoGanhos();
     }
 
     function renderImoveis() {
@@ -432,13 +438,16 @@
             div.innerHTML = '<div class="vazio">Nenhum imóvel cadastrado.</div>';
         } else {
             div.innerHTML = imoveisCache.map(im => `
-                <div class="list-item">
+                <div class="list-item ${editandoImovelId === im.id ? 'editando' : ''}">
                     <div class="info">
                         <strong>${im.nome}</strong>
                         <span>📍 ${im.endereco}</span>
                         <span><span class="color-sample" style="background:${im.cor||'#4299e1'};"></span></span>
                     </div>
-                    <button class="btn btn-danger" onclick="excluirImovel('${im.id}')">Excluir</button>
+                    <div class="acoes">
+                        <button class="btn btn-warning btn-sm" onclick="editarImovel('${im.id}')">✏️ Editar</button>
+                        <button class="btn btn-danger btn-sm" onclick="excluirImovel('${im.id}')">🗑️ Excluir</button>
+                    </div>
                 </div>
             `).join('');
         }
@@ -451,14 +460,13 @@
         } else {
             div.innerHTML = reservasCache.map(r => {
                 const parcelas = parcelasCache[r.id] || [];
-                const numParcelas = parcelas.length;
-                const infoPag = r.forma_pagamento === 'avista' ? 'À vista' : `${numParcelas}x parcelas`;
+                const infoPag = r.forma_pagamento === 'avista' ? 'À vista' : `${parcelas.length}x parcelas`;
                 let extras = '';
                 if (r.plataforma === 'Particular') {
-                    extras = ` | 📍 ${r.endereco_hospede || ''} | CPF: ${r.cpf_hospede || ''} | RG: ${r.rg_hospede || ''}`;
+                    extras = ` | CPF: ${r.cpf_hospede || ''}`;
                 }
                 return `
-                    <div class="list-item">
+                    <div class="list-item ${editandoReservaId === r.id ? 'editando' : ''}">
                         <div class="info">
                             <strong>${r.hospede}</strong>
                             <span>🏠 ${getImovelNome(r.imovelId)}</span>
@@ -469,7 +477,10 @@
                             <span class="badge">Diária: ${formatCurrency(r.valor_diaria)}</span>
                             ${extras}
                         </div>
-                        <button class="btn btn-danger" onclick="excluirReserva('${r.id}')">Excluir</button>
+                        <div class="acoes">
+                            <button class="btn btn-warning btn-sm" onclick="editarReserva('${r.id}')">✏️ Editar</button>
+                            <button class="btn btn-danger btn-sm" onclick="excluirReserva('${r.id}')">🗑️ Excluir</button>
+                        </div>
                     </div>
                 `;
             }).join('');
@@ -481,26 +492,20 @@
         sel.innerHTML = imoveisCache.map(i => `<option value="${i.id}">${i.nome}</option>`).join('');
         if (!imoveisCache.length) sel.innerHTML = '<option value="">Nenhum imóvel</option>';
     }
-
     function atualizarSelectContrato() {
         const sel = document.getElementById('selectContrato');
         const reservasParticular = reservasCache.filter(r => r.plataforma === 'Particular');
-        if (!reservasParticular.length) {
-            sel.innerHTML = '<option value="">Nenhuma reserva particular</option>';
-            return;
-        }
+        if (!reservasParticular.length) { sel.innerHTML = '<option value="">Nenhuma reserva particular</option>'; return; }
         sel.innerHTML = reservasParticular.map(r =>
             `<option value="${r.id}">${r.hospede} - ${getImovelNome(r.imovelId)} (${formatDate(r.datainicio)})</option>`
         ).join('');
     }
-
     function atualizarSelectCalendario() {
         const sel = document.getElementById('calImovelSelect');
         let html = '<option value="all">📊 Todos</option>';
         imoveisCache.forEach(im => html += `<option value="${im.id}">${im.nome}</option>`);
         sel.innerHTML = html;
     }
-
     function showStatus(elId, msg, type='success') {
         const el = document.getElementById(elId);
         el.textContent = msg;
@@ -509,7 +514,7 @@
         setTimeout(() => el.style.display = 'none', 5000);
     }
 
-    // ========== CRUD IMÓVEIS ==========
+    // ========== CRUD IMÓVEIS (com edição) ==========
     document.getElementById('btnCadastrarImovel').addEventListener('click', async function() {
         const nome = document.getElementById('nomeImovel').value.trim();
         const endereco = document.getElementById('enderecoImovel').value.trim();
@@ -519,19 +524,58 @@
             return;
         }
         try {
-            await inserirImovel({ id: gerarId(), nome, endereco, cor });
-            document.getElementById('nomeImovel').value = '';
-            document.getElementById('enderecoImovel').value = '';
-            document.getElementById('corImovel').value = '#4299e1';
-            await renderTudo();
-            showStatus('statusImovel', 'Imóvel cadastrado!', 'success');
+            if (editandoImovelId) {
+                // Atualizar
+                await atualizarImovel({ id: editandoImovelId, nome, endereco, cor });
+                cancelarEdicaoImovel();
+                await renderTudo();
+                showStatus('statusImovel', 'Imóvel atualizado!', 'success');
+            } else {
+                // Inserir
+                await inserirImovel({ id: gerarId(), nome, endereco, cor });
+                document.getElementById('nomeImovel').value = '';
+                document.getElementById('enderecoImovel').value = '';
+                document.getElementById('corImovel').value = '#4299e1';
+                await renderTudo();
+                showStatus('statusImovel', 'Imóvel cadastrado!', 'success');
+            }
         } catch(err) {
             showStatus('statusImovel', 'Erro: ' + err.message, 'error');
         }
     });
 
+    window.editarImovel = function(id) {
+        const im = imoveisCache.find(i => i.id === id);
+        if (!im) return;
+        editandoImovelId = id;
+        document.getElementById('nomeImovel').value = im.nome;
+        document.getElementById('enderecoImovel').value = im.endereco;
+        document.getElementById('corImovel').value = im.cor || '#4299e1';
+        document.getElementById('tituloCardImovel').textContent = '✏️ Editando Imóvel';
+        document.getElementById('btnCadastrarImovel').textContent = 'Atualizar Imóvel';
+        document.getElementById('btnCancelarEdicaoImovel').classList.remove('hidden');
+        document.getElementById('cardImovel').classList.add('editando');
+        // Rola até o topo da aba
+        document.getElementById('cardImovel').scrollIntoView({ behavior: 'smooth' });
+        renderImoveis();
+    };
+
+    function cancelarEdicaoImovel() {
+        editandoImovelId = null;
+        document.getElementById('nomeImovel').value = '';
+        document.getElementById('enderecoImovel').value = '';
+        document.getElementById('corImovel').value = '#4299e1';
+        document.getElementById('tituloCardImovel').textContent = '➕ Cadastrar Imóvel';
+        document.getElementById('btnCadastrarImovel').textContent = 'Salvar Imóvel';
+        document.getElementById('btnCancelarEdicaoImovel').classList.add('hidden');
+        document.getElementById('cardImovel').classList.remove('editando');
+        renderImoveis();
+    }
+    document.getElementById('btnCancelarEdicaoImovel').addEventListener('click', cancelarEdicaoImovel);
+
     window.excluirImovel = async function(id) {
         if (!confirm('Excluir este imóvel? Reservas vinculadas também serão excluídas.')) return;
+        if (editandoImovelId === id) cancelarEdicaoImovel();
         try {
             await excluirImovelDB(id);
             await renderTudo();
@@ -560,25 +604,19 @@
             document.getElementById('valorTotal').value = soma.toFixed(2);
         }
     }
-
     window.removerParcelaTemp = function(idx) {
         parcelasTemp.splice(idx, 1);
         atualizarListaParcelasTemp();
     };
-
     document.getElementById('btnAdicionarParcela').addEventListener('click', function() {
         const data = document.getElementById('parcelaData').value;
         const valor = parseFloat(document.getElementById('parcelaValor').value);
-        if (!data || isNaN(valor) || valor <= 0) {
-            alert('Preencha data e valor da parcela.');
-            return;
-        }
+        if (!data || isNaN(valor) || valor <= 0) { alert('Preencha data e valor da parcela.'); return; }
         parcelasTemp.push({ data_vencimento: data, valor: valor });
         document.getElementById('parcelaData').value = '';
         document.getElementById('parcelaValor').value = '';
         atualizarListaParcelasTemp();
     });
-
     document.getElementById('formaPagamento').addEventListener('change', function() {
         const area = document.getElementById('areaParcelas');
         if (this.value === 'parcelado') {
@@ -589,7 +627,6 @@
             atualizarListaParcelasTemp();
         }
     });
-
     document.getElementById('plataformaReserva').addEventListener('change', function() {
         const campos = document.getElementById('camposParticular');
         if (this.value === 'Particular') {
@@ -602,7 +639,7 @@
         }
     });
 
-    // ========== CRUD RESERVAS ==========
+    // ========== CRUD RESERVAS (com edição) ==========
     document.getElementById('btnCadastrarReserva').addEventListener('click', async function() {
         const hospede = document.getElementById('nomeHospede').value.trim();
         const imovelId = document.getElementById('imovelReserva').value;
@@ -614,12 +651,10 @@
         let valorTotal = parseFloat(document.getElementById('valorTotal').value);
 
         if (!hospede || !imovelId || !dataInicio || !dataFim || isNaN(valorDiaria) || valorDiaria <= 0 || isNaN(valorTotal) || valorTotal <= 0) {
-            showStatus('statusReserva', 'Preencha todos os campos obrigatórios (inclusive diária e total).', 'error');
-            return;
+            showStatus('statusReserva', 'Preencha todos os campos obrigatórios.', 'error'); return;
         }
         if (new Date(dataInicio) >= new Date(dataFim)) {
-            showStatus('statusReserva', 'Data início deve ser anterior ao fim.', 'error');
-            return;
+            showStatus('statusReserva', 'Data início deve ser anterior ao fim.', 'error'); return;
         }
 
         let enderecoHospede = '', cpfHospede = '', rgHospede = '';
@@ -628,68 +663,135 @@
             cpfHospede = document.getElementById('cpfHospede').value.trim();
             rgHospede = document.getElementById('rgHospede').value.trim();
             if (!enderecoHospede || !cpfHospede || !rgHospede) {
-                showStatus('statusReserva', 'Para locação particular, preencha endereço, CPF e RG do hóspede.', 'error');
-                return;
+                showStatus('statusReserva', 'Para locação particular, preencha endereço, CPF e RG do hóspede.', 'error'); return;
             }
         }
 
         let parcelasParaEnviar = [];
         if (formaPagamento === 'parcelado') {
-            if (parcelasTemp.length === 0) {
-                showStatus('statusReserva', 'Adicione pelo menos uma parcela.', 'error');
-                return;
-            }
+            if (parcelasTemp.length === 0) { showStatus('statusReserva', 'Adicione pelo menos uma parcela.', 'error'); return; }
             const somaParcelas = parcelasTemp.reduce((acc, p) => acc + p.valor, 0);
             if (Math.abs(somaParcelas - valorTotal) > 0.01) {
-                showStatus('statusReserva', `A soma das parcelas (${formatCurrency(somaParcelas)}) não confere com o valor total (${formatCurrency(valorTotal)}).`, 'error');
-                return;
+                showStatus('statusReserva', `A soma das parcelas (${formatCurrency(somaParcelas)}) não confere com o total (${formatCurrency(valorTotal)}).`, 'error'); return;
             }
-            parcelasParaEnviar = parcelasTemp.map(p => ({
-                id: gerarId(),
-                data_vencimento: p.data_vencimento,
-                valor: p.valor
-            }));
+            parcelasParaEnviar = parcelasTemp.map(p => ({ id: gerarId(), data_vencimento: p.data_vencimento, valor: p.valor }));
         }
 
         try {
             const reserva = {
-                id: gerarId(),
-                hospede,
-                imovelId,
-                datainicio: dataInicio,
-                datafim: dataFim,
-                plataforma,
-                valor_diaria: valorDiaria,
-                valor_total: valorTotal,
+                id: editandoReservaId || gerarId(),
+                hospede, imovelId,
+                datainicio: dataInicio, datafim: dataFim,
+                plataforma, valor_diaria: valorDiaria, valor_total: valorTotal,
                 forma_pagamento: formaPagamento,
-                endereco_hospede: enderecoHospede,
-                cpf_hospede: cpfHospede,
-                rg_hospede: rgHospede
+                endereco_hospede: enderecoHospede, cpf_hospede: cpfHospede, rg_hospede: rgHospede
             };
-            await inserirReservaComParcelas(reserva, parcelasParaEnviar);
-            document.getElementById('nomeHospede').value = '';
-            document.getElementById('dataInicio').value = '';
-            document.getElementById('dataFim').value = '';
-            document.getElementById('valorDiaria').value = '';
-            document.getElementById('valorTotal').value = '';
-            document.getElementById('enderecoHospede').value = '';
-            document.getElementById('cpfHospede').value = '';
-            document.getElementById('rgHospede').value = '';
-            parcelasTemp = [];
-            atualizarListaParcelasTemp();
-            document.getElementById('areaParcelas').classList.add('hidden');
-            document.getElementById('camposParticular').classList.add('hidden');
-            document.getElementById('formaPagamento').value = 'avista';
-            document.getElementById('plataformaReserva').value = 'Particular';
-            await renderTudo();
-            showStatus('statusReserva', 'Reserva cadastrada com sucesso!', 'success');
+
+            if (editandoReservaId) {
+                await atualizarReservaComParcelas(reserva, parcelasParaEnviar);
+                cancelarEdicaoReserva();
+                await renderTudo();
+                showStatus('statusReserva', 'Reserva atualizada!', 'success');
+            } else {
+                await inserirReservaComParcelas(reserva, parcelasParaEnviar);
+                // Limpa formulário
+                document.getElementById('nomeHospede').value = '';
+                document.getElementById('dataInicio').value = '';
+                document.getElementById('dataFim').value = '';
+                document.getElementById('valorDiaria').value = '';
+                document.getElementById('valorTotal').value = '';
+                document.getElementById('enderecoHospede').value = '';
+                document.getElementById('cpfHospede').value = '';
+                document.getElementById('rgHospede').value = '';
+                parcelasTemp = [];
+                atualizarListaParcelasTemp();
+                document.getElementById('areaParcelas').classList.add('hidden');
+                document.getElementById('camposParticular').classList.add('hidden');
+                document.getElementById('formaPagamento').value = 'avista';
+                document.getElementById('plataformaReserva').value = 'Particular';
+                await renderTudo();
+                showStatus('statusReserva', 'Reserva cadastrada!', 'success');
+            }
         } catch(err) {
             showStatus('statusReserva', 'Erro: ' + err.message, 'error');
         }
     });
 
+    window.editarReserva = function(id) {
+        const r = reservasCache.find(x => x.id === id);
+        if (!r) return;
+        editandoReservaId = id;
+
+        // Preenche campos
+        document.getElementById('nomeHospede').value = r.hospede;
+        document.getElementById('imovelReserva').value = r.imovelId;
+        document.getElementById('dataInicio').value = r.datainicio;
+        document.getElementById('dataFim').value = r.datafim;
+        document.getElementById('plataformaReserva').value = r.plataforma;
+        document.getElementById('formaPagamento').value = r.forma_pagamento;
+        document.getElementById('valorDiaria').value = r.valor_diaria;
+        document.getElementById('valorTotal').value = r.valor_total;
+
+        // Campos particulares
+        if (r.plataforma === 'Particular') {
+            document.getElementById('camposParticular').classList.remove('hidden');
+            document.getElementById('enderecoHospede').value = r.endereco_hospede || '';
+            document.getElementById('cpfHospede').value = r.cpf_hospede || '';
+            document.getElementById('rgHospede').value = r.rg_hospede || '';
+        } else {
+            document.getElementById('camposParticular').classList.add('hidden');
+        }
+
+        // Parcelas
+        if (r.forma_pagamento === 'parcelado') {
+            document.getElementById('areaParcelas').classList.remove('hidden');
+            const parcelas = parcelasCache[id] || [];
+            parcelasTemp = parcelas.map(p => ({
+                data_vencimento: p.data_vencimento,
+                valor: parseFloat(p.valor)
+            }));
+            atualizarListaParcelasTemp();
+        } else {
+            document.getElementById('areaParcelas').classList.add('hidden');
+            parcelasTemp = [];
+            atualizarListaParcelasTemp();
+        }
+
+        // Ajusta UI
+        document.getElementById('tituloCardReserva').textContent = '✏️ Editando Reserva';
+        document.getElementById('btnCadastrarReserva').textContent = 'Atualizar Reserva';
+        document.getElementById('btnCancelarEdicaoReserva').classList.remove('hidden');
+        document.getElementById('cardReserva').classList.add('editando');
+        document.getElementById('cardReserva').scrollIntoView({ behavior: 'smooth' });
+        renderReservas();
+    };
+
+    function cancelarEdicaoReserva() {
+        editandoReservaId = null;
+        document.getElementById('nomeHospede').value = '';
+        document.getElementById('dataInicio').value = '';
+        document.getElementById('dataFim').value = '';
+        document.getElementById('valorDiaria').value = '';
+        document.getElementById('valorTotal').value = '';
+        document.getElementById('enderecoHospede').value = '';
+        document.getElementById('cpfHospede').value = '';
+        document.getElementById('rgHospede').value = '';
+        parcelasTemp = [];
+        atualizarListaParcelasTemp();
+        document.getElementById('areaParcelas').classList.add('hidden');
+        document.getElementById('formaPagamento').value = 'avista';
+        document.getElementById('plataformaReserva').value = 'Particular';
+        document.getElementById('tituloCardReserva').textContent = '➕ Nova Reserva';
+        document.getElementById('btnCadastrarReserva').textContent = 'Salvar Reserva';
+        document.getElementById('btnCancelarEdicaoReserva').classList.add('hidden');
+        document.getElementById('cardReserva').classList.remove('editando');
+        renderReservas();
+    }
+    document.getElementById('btnCancelarEdicaoReserva').addEventListener('click', cancelarEdicaoReserva);
+
     window.excluirReserva = async function(id) {
         if (!confirm('Excluir esta reserva?')) return;
+        if (editandoReservaId === id) cancelarEdicaoReserva();
         try {
             await excluirReservaDB(id);
             await renderTudo();
@@ -707,13 +809,10 @@
         if (!reservaId) { alert('Selecione uma reserva particular.'); return; }
         const reserva = reservasCache.find(r => r.id === reservaId);
         if (!reserva) { alert('Reserva não encontrada.'); return; }
-        if (reserva.plataforma !== 'Particular') {
-            alert('Contrato só pode ser gerado para reservas da plataforma "Particular".');
-            return;
-        }
+        if (reserva.plataforma !== 'Particular') { alert('Contrato só para reservas particulares.'); return; }
         const imovel = imoveisCache.find(i => i.id === reserva.imovelId);
-        const nomeImovel = imovel ? imovel.nome : 'IMÓVEL NÃO ENCONTRADO';
-        const enderecoImovel = imovel ? imovel.endereco : 'ENDEREÇO NÃO ENCONTRADO';
+        const nomeImovel = imovel ? imovel.nome : 'NÃO ENCONTRADO';
+        const enderecoImovel = imovel ? imovel.endereco : 'NÃO ENCONTRADO';
 
         let parcelas = parcelasCache[reservaId] || [];
         if (parcelas.length === 0 && reserva.forma_pagamento === 'parcelado') {
@@ -729,12 +828,11 @@
         if (reserva.forma_pagamento === 'avista') {
             textoParcelas = 'Pagamento à vista no valor total de R$ ' + parseFloat(reserva.valor_total).toFixed(2).replace('.', ',');
         } else {
-            textoParcelas = 'Pagamento parcelado em ' + parcelas.length + ' vezes, conforme abaixo:\n';
+            textoParcelas = 'Pagamento parcelado em ' + parcelas.length + ' vezes:\n';
             parcelas.forEach((p, idx) => {
                 textoParcelas += `  ${idx+1}ª parcela: R$ ${parseFloat(p.valor).toFixed(2).replace('.', ',')} - vencimento ${formatDate(p.data_vencimento)}\n`;
             });
         }
-
         const dadosHospede = `Endereço: ${reserva.endereco_hospede || 'Não informado'}\nCPF: ${reserva.cpf_hospede || 'Não informado'}\nRG: ${reserva.rg_hospede || 'Não informado'}`;
 
         const modelo = `
@@ -765,8 +863,7 @@
     fixadas no imóvel e seguir as orientações para locação.
 
     Quinta - É parte integrante do presente contrato o termo de vistoria,
-    assinado pelo LOCADOR e pelo LOCATÁRIO, com a descrição das reais
-    condições do imóvel e a relação dos bens existentes no mesmo.
+    assinado pelo LOCADOR e pelo LOCATÁRIO.
 
     Sexta - O locatário será responsável pelo ressarcimento de objetos
     danificados durante sua estadia.
@@ -780,16 +877,11 @@
 
     Nona - Tudo o que for devido em razão deste contrato, será cobrado em
     Processo Executivo ou em ação apropriada, no foro da situação do imóvel,
-    com renúncia de qualquer outro, por mais privilegiado que seja, correndo
-    por conta da parte vencida, além do principal e da multa estipulada na
-    Cláusula Décima, todas as despesas judiciais e extrajudiciais, mais 20%
-    de honorários advocatícios.
+    correndo por conta da parte vencida, além do principal e da multa
+    estipulada na Cláusula Décima, todas as despesas judiciais e extrajudiciais,
+    mais 20% de honorários advocatícios.
 
-    Décima - Fica estipulada a multa conforme regras do condomínio, na qual
-    incorrerá a parte que infringir qualquer uma das cláusulas deste contrato
-    ou do regimento interno do condomínio, ressalvada à parte inocente o
-    direito de poder considerar simultaneamente rescindida a locação
-    independentemente de qualquer outra formalidade judicial ou extrajudicial.
+    Décima - Fica estipulada a multa conforme regras do condomínio.
 
     Décima Primeira - No caso da desistência por parte do locatário, o mesmo
     deve informar 30 dias antes da entrada no imóvel, com multa rescisória de
@@ -797,16 +889,13 @@
     07 dias do início da estadia, a multa será de 35% do valor total.
 
     Décima Segunda - O contrato poderá ser cancelado pelo locador caso ocorra
-    algum impedimento na estrutura do imóvel que não seja possível a
-    manutenção imediata ou acomodação dos hóspedes por motivo de força maior.
-    Nesse caso, todos os valores depositados serão devolvidos.
+    algum impedimento na estrutura do imóvel.
 
     Décima Terceira - Todos os acordos, transações e novações referentes ao
     presente Contrato só serão incorporados a ele quando realizados por escrito.
 
     Décima Quarta - animais de estimação serão aceitos apenas os de pequeno
-    porte e com prévia autorização expressa do locador, e com acréscimo de
-    R$50,00 na taxa de limpeza.
+    porte e com prévia autorização expressa do locador.
 
     Décima quinta - fica proibido o uso de ar-condicionado, seja ele portátil
     ou similar.
@@ -852,33 +941,27 @@
 
     document.getElementById('btnImprimirContrato').addEventListener('click', function() {
         const conteudo = document.getElementById('contratoGerado').innerText;
-        if (!conteudo || conteudo.includes('Nenhum contrato gerado')) {
-            alert('Gere um contrato primeiro.');
-            return;
-        }
+        if (!conteudo || conteudo.includes('Nenhum contrato gerado')) { alert('Gere um contrato primeiro.'); return; }
         window.print();
     });
 
     // ========== CALENDÁRIO ==========
     let calendarInstance = null;
-
     function renderCalendario() {
         const sel = document.getElementById('calImovelSelect');
         const value = sel ? sel.value : 'all';
-        if (calendarInstance) {
-            calendarInstance.destroy();
-            calendarInstance = null;
-        }
+        if (calendarInstance) { calendarInstance.destroy(); calendarInstance = null; }
         const el = document.getElementById('calendar');
         if (!el) return;
 
         let eventos = [];
+        // >>> CORREÇÃO: 'end' do FullCalendar é exclusivo, então somamos 1 dia para incluir o dia de saída.
         if (value === 'all') {
             reservasCache.forEach(r => {
                 eventos.push({
                     title: r.hospede + ' (' + getImovelNome(r.imovelId) + ')',
                     start: r.datainicio,
-                    end: r.datafim,
+                    end: addOneDay(r.datafim),  // <-- inclui o dia final
                     backgroundColor: getImovelCor(r.imovelId),
                     borderColor: getImovelCor(r.imovelId),
                     textColor: '#fff',
@@ -890,7 +973,7 @@
                 eventos.push({
                     title: r.hospede,
                     start: r.datainicio,
-                    end: r.datafim,
+                    end: addOneDay(r.datafim),  // <-- inclui o dia final
                     backgroundColor: getImovelCor(value),
                     borderColor: getImovelCor(value),
                     textColor: '#fff',
@@ -911,7 +994,7 @@
             eventClick: function(info) {
                 const reservaId = info.event.extendedProps.reservaId;
                 if (reservaId) {
-                    const r = reservasCache.find(r => r.id === reservaId);
+                    const r = reservasCache.find(x => x.id === reservaId);
                     if (r) {
                         const parcelas = parcelasCache[r.id] || [];
                         const infoPag = r.forma_pagamento === 'avista' ? 'À vista' : `${parcelas.length}x parcelas`;
@@ -922,7 +1005,6 @@
         });
         calendarInstance.render();
     }
-
     document.getElementById('calImovelSelect').addEventListener('change', renderCalendario);
 
     // ========== TABS ==========
@@ -938,7 +1020,6 @@
 
     // ========== INICIALIZAR ==========
     window.addEventListener('load', async function() {
-        // Força a exibição dos campos extras conforme a plataforma inicial
         const plataformaSelect = document.getElementById('plataformaReserva');
         const camposParticular = document.getElementById('camposParticular');
         if (plataformaSelect.value === 'Particular') {
@@ -946,11 +1027,9 @@
         } else {
             camposParticular.classList.add('hidden');
         }
-
         await renderTudo();
-        // A chamada a calcularPrevisaoGanhos() já está dentro de renderTudo()
         if (document.getElementById('tab4').classList.contains('active')) renderCalendario();
-        console.log('✅ App com diária na reserva e painel de ganhos pronto!');
+        console.log('✅ App pronto!');
     });
 </script>
 </body>
